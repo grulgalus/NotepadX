@@ -29,8 +29,9 @@ download or install application updates automatically.
 
 To pin a specific Python interpreter, set the `python` field in the root
 `settings.json` to its executable path. The launcher validates that it can
-import Tkinter and then starts NotepadX with that interpreter. Leave the field
-empty or omit it to use the current Python.
+import Tkinter and then starts NotepadX with that interpreter. On Windows,
+leave the field empty or omit it to use the newest installed Python with
+Tkinter. On other systems, the current Python is used by default.
 
 On Windows, if Lua support is missing in the active Python, the launcher can
 use another installed Python that already has both Tkinter and Lupa. Otherwise,

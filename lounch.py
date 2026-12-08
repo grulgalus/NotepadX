@@ -31,6 +31,9 @@ MESSAGES = {
             "ignoring the setting."
         ),
         "python_setting_relaunch": "Using Python configured in settings: {python}.",
+        "python_default_relaunch": (
+            "Using the newest installed Python with Tkinter: {python}."
+        ),
         "python_version": "Python: {version}",
         "python_executable": "Python executable: {path}",
         "source_dir": "Editor source: {path}",
@@ -94,6 +97,9 @@ MESSAGES = {
             "nastavení ignoruji."
         ),
         "python_setting_relaunch": "Používám Python nastavený v settings: {python}.",
+        "python_default_relaunch": (
+            "Používám nejnovější nainstalovaný Python s Tkinterem: {python}."
+        ),
         "python_version": "Python: {version}",
         "python_executable": "Použitý Python: {path}",
         "source_dir": "Zdroj editoru: {path}",
@@ -284,12 +290,12 @@ def _current_python_has_lua():
     return LuaRuntime is not None
 
 
-def _find_python_with_tkinter(require_lua=False):
+def _installed_python_candidates():
     if os.name != "nt":
-        return None
+        return []
     launcher = shutil.which("py")
     if not launcher:
-        return None
+        return []
     try:
         result = subprocess.run(
             [launcher, "-0p"],
@@ -299,19 +305,34 @@ def _find_python_with_tkinter(require_lua=False):
             timeout=15,
         )
     except (OSError, subprocess.TimeoutExpired):
-        return None
+        return []
     if result.returncode:
-        return None
+        return []
 
-    current_python = os.path.normcase(os.path.abspath(sys.executable))
+    candidates = []
     for line in result.stdout.splitlines():
         match = re.match(
-            r"^\s*-V:\S+\s+(?:\*\s+)?(.+?)\s*$",
+            r"^\s*-V:(\d+)\.(\d+)\S*\s+(?:\*\s+)?(.+?)\s*$",
             line,
         )
-        if not match:
-            continue
-        candidate = Path(match.group(1).strip('"'))
+        if match:
+            version = (int(match.group(1)), int(match.group(2)))
+            candidate = Path(match.group(3).strip('"'))
+            candidates.append((version, candidate))
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return [candidate for _, candidate in candidates]
+
+
+def _find_latest_python_with_tkinter():
+    for candidate in _installed_python_candidates():
+        if _python_has_features(candidate):
+            return candidate
+    return None
+
+
+def _find_python_with_tkinter(require_lua=False):
+    current_python = os.path.normcase(os.path.abspath(sys.executable))
+    for candidate in _installed_python_candidates():
         if os.path.normcase(os.path.abspath(candidate)) == current_python:
             continue
         if _python_has_features(candidate, require_lua=require_lua):
@@ -615,6 +636,7 @@ def main():
                         "python_setting_invalid",
                         python=configured_python,
                     )
+                    configured_python = None
                 else:
                     print(
                         _message(
@@ -629,6 +651,25 @@ def main():
                     except OSError as error:
                         print(str(error), file=sys.stderr, flush=True)
                         return 1
+    if not configured_python:
+        latest_python = _find_latest_python_with_tkinter()
+        if latest_python:
+            current_python = os.path.normcase(os.path.abspath(sys.executable))
+            selected_python = os.path.normcase(os.path.abspath(latest_python))
+            if selected_python != current_python:
+                print(
+                    _message(
+                        language,
+                        "python_default_relaunch",
+                        python=latest_python,
+                    ),
+                    flush=True,
+                )
+                try:
+                    return _relaunch_with_python(latest_python)
+                except OSError as error:
+                    print(str(error), file=sys.stderr, flush=True)
+                    return 1
     try:
         plugins = _available_plugins()
     except OSError as error:
