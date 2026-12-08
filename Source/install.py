@@ -40,10 +40,14 @@ def install_optional_python_dependencies():
     except ImportError:
         requirements = SOURCE_DIR / "requirements.txt"
         if not requirements.is_file():
-            print(f"Optional dependency list not found: {requirements}")
-            return False
+            print(
+                f"Optional dependency list not found: {requirements}. "
+                "Lua plugins will be unavailable; Python plugins still work."
+            )
+            return True
         if not ask_permission(
-            "Lupa is missing. Install the optional Lua plugin support?"
+            "Lupa is missing. Install Lua support from a prebuilt wheel only? "
+            "Source compilation will not be attempted."
         ):
             print("Lua plugins will remain unavailable; Python plugins still work.")
             return True
@@ -53,6 +57,7 @@ def install_optional_python_dependencies():
                 "-m",
                 "pip",
                 "install",
+                "--only-binary=:all:",
                 "-r",
                 str(requirements),
             ],
@@ -60,14 +65,21 @@ def install_optional_python_dependencies():
             check=False,
         )
         if result.returncode:
-            print(f"Dependency installation failed with exit code {result.returncode}.")
-            return False
+            print(
+                f"No compatible prebuilt package was installed "
+                f"(exit code {result.returncode}); Lua plugins remain "
+                "unavailable, but Python plugins still work."
+            )
+            return True
         importlib.invalidate_caches()
         try:
             importlib.import_module("lupa")
         except ImportError:
-            print("Lupa installation completed, but Python still cannot import it.")
-            return False
+            print(
+                "Lupa installation completed, but Python still cannot import it. "
+                "Lua plugins are unavailable; Python plugins still work."
+            )
+            return True
         print("Lua plugin support is ready.")
     else:
         print("Lua plugin support is already available.")

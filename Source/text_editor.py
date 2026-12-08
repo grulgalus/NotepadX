@@ -107,8 +107,10 @@ TRANSLATIONS = {
         "plugin_error_title": "Plugin error",
         "plugin_error_message": "Plugin {plugin} failed:\n{error}",
         "lua_runtime_missing": (
-            "Lua plugins need Lupa. Install it with "
-            "`python -m pip install -r requirements.txt`. "
+            "Lua plugins need Lupa. Restart NotepadX and choose a Python "
+            "where Lupa is available, or install a compatible prebuilt wheel "
+            "with `python -m pip install --only-binary=:all: "
+            "-r Source/requirements.txt`. Source compilation is disabled. "
             "Download: https://pypi.org/project/lupa/"
         ),
         "light_theme": "Flashbang (light)",
@@ -237,8 +239,11 @@ TRANSLATIONS = {
         "plugin_error_title": "Chyba pluginu",
         "plugin_error_message": "Plugin {plugin} selhal:\n{error}",
         "lua_runtime_missing": (
-            "Lua pluginy vyžadují Lupa. Nainstaluj ho příkazem "
-            "`python -m pip install -r requirements.txt`. "
+            "Lua pluginy vyžadují Lupa. Restartuj NotepadX a vyber Python, "
+            "ve kterém je Lupa dostupná, nebo nainstaluj kompatibilní "
+            "předpřipravený balíček příkazem "
+            "`python -m pip install --only-binary=:all: "
+            "-r Source/requirements.txt`. Kompilace ze zdrojů je vypnutá. "
             "Stažení: https://pypi.org/project/lupa/"
         ),
         "light_theme": "Flashbang (světlý)",

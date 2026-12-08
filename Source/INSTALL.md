@@ -29,7 +29,9 @@ download or install application updates automatically.
 
 On Windows, if Lua support is missing in the active Python, the launcher can
 use another installed Python that already has both Tkinter and Lupa. Otherwise,
-it asks before installing Lupa. Tkinter is included with Python's Tcl/Tk
-component and cannot be installed with pip.
+it asks before trying to install Lupa from a compatible prebuilt wheel. It
+never compiles Lupa from source. If no wheel is available for the active Python,
+use an installed Python that already has Lupa. Tkinter is included with Python's
+Tcl/Tk component and cannot be installed with pip.
 
 The installer does not build an executable.

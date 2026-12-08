@@ -50,9 +50,13 @@ MESSAGES = {
         "tkinter_required": "NotepadX cannot start without Tkinter.",
         "interpreter_relaunch": "Relaunching NotepadX with {python}.",
         "lupa_alternate_prompt": "Lupa is available in {python}. Relaunch NotepadX with that Python?",
-        "lupa_install_prompt": "Would you like to install optional Lua support into this Python now?",
-        "lupa_install_start": "Installing Lupa for {python}...",
-        "lupa_install_failed": "Lupa installation failed (exit code {code}); Python plugins will still work.",
+        "lupa_install_prompt": "Try installing optional Lua support from a prebuilt wheel only? Source compilation will not be attempted.",
+        "lupa_install_start": "Looking for a prebuilt Lupa wheel for {python}...",
+        "lupa_install_failed": (
+            "A compatible Lupa wheel could not be installed (exit code {code}); "
+            "source builds are disabled. Python plugins still work; use a Python "
+            "with Lupa to enable Lua plugins."
+        ),
         "lupa_install_ok": "Lua support is ready.",
         "lupa_continue_without": "Continuing without Lua plugins.",
         "prompt_enter": "Press Enter to open NotepadX, or type q to quit.",
@@ -100,9 +104,13 @@ MESSAGES = {
         "tkinter_required": "NotepadX bez Tkinteru nelze spustit.",
         "interpreter_relaunch": "Znovu spouštím NotepadX pomocí Pythonu {python}.",
         "lupa_alternate_prompt": "Lupa je dostupná v Pythonu {python}. Spustit NotepadX s tímto Pythonem?",
-        "lupa_install_prompt": "Chceš nyní nainstalovat volitelnou podporu Lua do tohoto Pythonu?",
-        "lupa_install_start": "Instaluji Lupa pro Python {python}...",
-        "lupa_install_failed": "Instalace Lupa selhala (kód {code}); Python pluginy budou dál fungovat.",
+        "lupa_install_prompt": "Zkusit nainstalovat podporu Lua pouze z předpřipraveného balíčku? Kompilace ze zdrojů se nespustí.",
+        "lupa_install_start": "Hledám předpřipravený balíček Lupa pro Python {python}...",
+        "lupa_install_failed": (
+            "Kompatibilní balíček Lupa se nepodařilo nainstalovat (kód {code}); "
+            "kompilace ze zdrojů je zakázaná. Python pluginy dál fungují; pro Lua "
+            "pluginy použij Python, kde je Lupa dostupná."
+        ),
         "lupa_install_ok": "Podpora Lua je připravena.",
         "lupa_continue_without": "Pokračuji bez Lua pluginů.",
         "prompt_enter": "Stiskni Enter pro otevření NotepadX, nebo napiš q pro ukončení.",
@@ -339,6 +347,7 @@ def _install_lua_support(language):
                 "-m",
                 "pip",
                 "install",
+                "--only-binary=:all:",
                 "-r",
                 str(requirements),
             ],
@@ -509,7 +518,8 @@ def _print_startup_info(language, settings_path, settings_error, plugins):
     except ImportError:
         requirements = SOURCE_DIR / "requirements.txt"
         command = (
-            f'"{sys.executable}" -m pip install -r "{requirements}"'
+            f'"{sys.executable}" -m pip install --only-binary=:all: '
+            f'-r "{requirements}"'
         )
         message(
             "lua_missing",
