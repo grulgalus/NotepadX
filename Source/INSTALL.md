@@ -12,9 +12,10 @@ python install.py
 
 The installer checks the required Python and Tkinter setup. It asks before
 installing optional packages from `requirements.txt` (currently used for Lua
-plugins), and separately asks before building the optional Rust scanner. If
-either optional feature is skipped or unavailable, the editor continues with
-Python plugins and/or the Python large-file scanner.
+plugins), and separately asks before building the optional Rust scanner and
+text-statistics library. If either optional feature is skipped or unavailable,
+the editor continues with Python plugins and Python fallbacks for large-file
+scanning and text statistics.
 
 From the NotepadX folder (the parent of `Source`), start the editor with
 dependency prompts and update information:
@@ -48,6 +49,8 @@ Tcl/Tk component and cannot be installed with pip.
   explorer. Expand folders and double-click a file to open it. The selected
   project folder is saved in `settings.json`.
 - **File > Open Recent** lists up to 12 recently opened or saved files.
+- In **Settings**, choose whether the launcher terminal minimizes after the
+  editor opens. This preference applies the next time NotepadX starts.
 - Press **Ctrl+F** to find text or **Ctrl+H** to find and replace. Use Enter
   and Shift+Enter to move between matches; replacement supports the current
   match or all matches.

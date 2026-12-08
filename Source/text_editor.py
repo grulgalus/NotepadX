@@ -9,7 +9,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
-from paged_file import scan_file
+from paged_file import measure_text_stats, scan_file
 from plugin_manager import PluginManager, PluginPanelAPI
 
 
@@ -83,6 +83,7 @@ TRANSLATIONS = {
         "autosave": "Auto-save every minute",
         "autosave_note": "Auto-save works for files that already have a name.",
         "short_labels": "Use short status labels (LN, COL., POS.)",
+        "minimize_terminal_after_start": "Minimize the launcher terminal after startup",
         "cancel": "Cancel",
         "apply": "Apply",
         "invalid_font_title": "Invalid font size",
@@ -104,6 +105,7 @@ TRANSLATIONS = {
         "autosave_error": "The saved auto-save setting is invalid.",
         "encoding_error": "The saved encoding is not supported.",
         "short_labels_error": "The saved short-label setting is invalid.",
+        "minimize_terminal_error": "The saved terminal-minimize setting is invalid.",
         "trusted_plugins_error": "The saved plugin trust list is invalid.",
         "settings_save_error": "Could not save settings",
         "python_path_error": "The saved Python executable path is invalid.",
@@ -245,6 +247,7 @@ TRANSLATIONS = {
         "autosave": "Automaticky ukládat každou minutu",
         "autosave_note": "Automatické ukládání funguje u pojmenovaných souborů.",
         "short_labels": "Zkrátit popisky statistik (Ř., SL., POZ.)",
+        "minimize_terminal_after_start": "Po spuštění editoru minimalizovat terminál",
         "cancel": "Zrušit",
         "apply": "Použít",
         "invalid_font_title": "Neplatná velikost písma",
@@ -266,6 +269,7 @@ TRANSLATIONS = {
         "autosave_error": "Uložená volba automatického ukládání není platná.",
         "encoding_error": "Uložené kódování není podporované.",
         "short_labels_error": "Uložené zkrácené popisky nejsou platné.",
+        "minimize_terminal_error": "Uložená volba minimalizace terminálu není platná.",
         "trusted_plugins_error": "Uložený seznam důvěryhodných pluginů není platný.",
         "settings_save_error": "Nastavení se nepodařilo uložit",
         "python_path_error": "Uložená cesta k Pythonu není platná.",
@@ -392,6 +396,7 @@ class TextEditor:
         self.word_wrap = False
         self.auto_hide_scrollbars = True
         self.short_labels = True
+        self.minimize_terminal_after_start = True
         self.trusted_plugins = {}
         if os.name == "nt":
             self.root.iconbitmap(os.path.join(os.path.dirname(os.path.abspath(__file__)), "text_editor.ico"))
@@ -1678,12 +1683,16 @@ class TextEditor:
         line_numbers = tk.BooleanVar(value=self.line_numbers)
         autosave = tk.BooleanVar(value=self.autosave)
         short_labels = tk.BooleanVar(value=self.short_labels)
+        minimize_terminal = tk.BooleanVar(
+            value=self.minimize_terminal_after_start
+        )
         for label_key, variable in (
             ("word_wrap", wrap),
             ("auto_hide_scrollbars", auto_hide_scrollbars),
             ("line_numbers", line_numbers),
             ("autosave", autosave),
             ("short_labels", short_labels),
+            ("minimize_terminal_after_start", minimize_terminal),
         ):
             tk.Checkbutton(
                 content,
@@ -1752,6 +1761,7 @@ class TextEditor:
             self.line_numbers = line_numbers.get()
             self.autosave = autosave.get()
             self.short_labels = short_labels.get()
+            self.minimize_terminal_after_start = minimize_terminal.get()
             self.encoding = encoding_options[encoding_value.get()]
             for tab in self.tabs.values():
                 tab["editor"].configure(
@@ -1906,6 +1916,15 @@ class TextEditor:
         else:
             self.settings_load_error = self._t("short_labels_error")
 
+        minimize_terminal = settings.get(
+            "minimize_terminal_after_start",
+            self.minimize_terminal_after_start,
+        )
+        if isinstance(minimize_terminal, bool):
+            self.minimize_terminal_after_start = minimize_terminal
+        else:
+            self.settings_load_error = self._t("minimize_terminal_error")
+
         trusted_plugins = settings.get("trusted_plugins", self.trusted_plugins)
         if isinstance(trusted_plugins, dict) and all(
             isinstance(name, str)
@@ -1947,6 +1966,7 @@ class TextEditor:
             "language": self.language,
             "python": self.python_path,
             "short_labels": self.short_labels,
+            "minimize_terminal_after_start": self.minimize_terminal_after_start,
             "trusted_plugins": self.trusted_plugins,
             "auto_hide_scrollbars": self.auto_hide_scrollbars,
             "project_folder": self.project_folder,
@@ -2777,6 +2797,9 @@ class TextEditor:
             "paged_document": None,
             "page_index": 0,
             "page_dirty": False,
+            "stats_dirty": True,
+            "stats_line_count": 1,
+            "stats_longest_line": 0,
             "vertical": vertical,
             "encoding": self.encoding,
             "scrollbar_update_id": None,
@@ -2907,11 +2930,9 @@ class TextEditor:
         tab["paged_document"] = result.document
         tab["page_index"] = 0
         tab["page_dirty"] = False
+        tab["stats_dirty"] = True
         if result.document:
-            tab["page_max_columns"] = max(
-                (len(line) for line in result.content.split("\n")),
-                default=0,
-            )
+            _, tab["page_max_columns"] = measure_text_stats(result.content)
         self._refresh_tab_title(tab)
         self._update_stats()
         self._update_page_controls()
@@ -2963,10 +2984,7 @@ class TextEditor:
             editor.edit_modified(False)
             tab["page_index"] = target
             tab["page_dirty"] = False
-            tab["page_max_columns"] = max(
-                (len(line) for line in content.split("\n")),
-                default=0,
-            )
+            _, tab["page_max_columns"] = measure_text_stats(content)
             editor.mark_set("insert", "end-1c" if offset < 0 else "1.0")
             editor.see("insert")
             self._update_stats()
@@ -3122,6 +3140,7 @@ class TextEditor:
         tab["editor"].edit_modified(False)
         emit_change = not tab.pop("suppress_plugin_change", False)
         tab["dirty"] = True
+        tab["stats_dirty"] = True
         if tab["paged_document"]:
             tab["page_dirty"] = True
             local_line_count = int(tab["editor"].index("end-1c").split(".")[0])
@@ -3149,10 +3168,7 @@ class TextEditor:
         if not any(current is tab for current in self.tabs.values()) or not tab["paged_document"]:
             return
         content = tab["editor"].get("1.0", "end-1c")
-        tab["page_max_columns"] = max(
-            (len(line) for line in content.split("\n")),
-            default=0,
-        )
+        _, tab["page_max_columns"] = measure_text_stats(content)
         if self._current_tab() is tab:
             self._update_stats()
 
@@ -3299,9 +3315,15 @@ class TextEditor:
             current_line = editor.get(f"{row - row_offset}.0", f"{row - row_offset}.end")
             longest_line = max(tab.get("page_max_columns", 0), len(current_line))
         else:
-            content = editor.get("1.0", "end-1c")
-            line_count = int(editor.index("end-1c").split(".")[0])
-            longest_line = max((len(line) for line in content.split("\n")), default=0)
+            if tab["stats_dirty"]:
+                content = editor.get("1.0", "end-1c")
+                (
+                    tab["stats_line_count"],
+                    tab["stats_longest_line"],
+                ) = measure_text_stats(content)
+                tab["stats_dirty"] = False
+            line_count = tab["stats_line_count"]
+            longest_line = tab["stats_longest_line"]
         self.position_label.configure(
             text=self._t(
                 "line_position_short" if self.short_labels else "line_position",

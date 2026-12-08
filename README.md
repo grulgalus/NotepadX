@@ -9,7 +9,9 @@ It is a desktop application, not a web app.
 - Line numbers, live line and column statistics, and cursor position.
 - Project folder explorer and a menu of recently opened files.
 - Find and replace, word wrapping, and configurable scrollbars.
-- Paged editing for large files, with an optional Rust scanner.
+- Paged editing for large files and faster live text statistics with the
+  optional Rust extension.
+- Optional launcher-terminal minimization after opening the editor.
 - Python plugins and optional Lua plugins, including panels embedded in the
   editor.
 
@@ -17,8 +19,8 @@ It is a desktop application, not a web app.
 
 - Python 3.10 or newer with Tkinter available.
 - Lupa is optional and required only for Lua plugins.
-- The Rust scanner is optional; the Python scanner is used when it is
-  unavailable.
+- The Rust scanner and text-statistics extension are optional; Python
+  fallbacks are used when they are unavailable.
 
 ## Install
 
@@ -30,7 +32,7 @@ python install.py
 ```
 
 The installer asks before adding optional dependencies. The editor can still
-run without Lua support or the Rust scanner.
+run without Lua support or the Rust extension.
 
 ## Run
 
@@ -42,6 +44,8 @@ python lounch.py
 
 Review the startup information and press Enter to open the editor. The launcher
 checks for a newer GitHub release but does not download updates automatically.
+The terminal can be configured to minimize after startup from the editor's
+Settings; the choice takes effect on the next launch.
 
 ## Plugins
 

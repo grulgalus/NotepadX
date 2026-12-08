@@ -17,6 +17,13 @@ pub struct PageRecord {
     newline_count: u64,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct TextStats {
+    pub line_count: u64,
+    pub max_columns: u64,
+}
+
 type ProgressCallback = Option<unsafe extern "C" fn(u64, u64, *mut c_void)>;
 
 fn next_page_cut(buffer: &[u8], final_chunk: bool) -> Option<usize> {
@@ -133,6 +140,42 @@ unsafe fn write_error(message: &str, buffer: *mut c_char, capacity: usize) {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn editor_measure_text(
+    content: *const c_char,
+    content_length: usize,
+    output: *mut TextStats,
+) -> i32 {
+    if content.is_null() || output.is_null() {
+        return 1;
+    }
+
+    let bytes = slice::from_raw_parts(content.cast::<u8>(), content_length);
+    let text = match std::str::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(_) => return 2,
+    };
+
+    let mut line_count = 1u64;
+    let mut current_columns = 0u64;
+    let mut max_columns = 0u64;
+    for character in text.chars() {
+        if character == '\n' {
+            line_count += 1;
+            max_columns = max_columns.max(current_columns);
+            current_columns = 0;
+        } else {
+            current_columns += 1;
+        }
+    }
+    max_columns = max_columns.max(current_columns);
+    *output = TextStats {
+        line_count,
+        max_columns,
+    };
+    0
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn editor_scan_file(
     path: *const c_char,
     callback: ProgressCallback,
@@ -203,5 +246,21 @@ mod tests {
         let mut buffer = vec![b'a'; PAGE_BYTES - 1];
         buffer.extend_from_slice(b"\r\nrest");
         assert_eq!(next_page_cut(&buffer, false), Some(PAGE_BYTES + 1));
+    }
+
+    #[test]
+    fn measures_lines_and_unicode_columns() {
+        let text = "line\n☕😀\n";
+        let mut stats = TextStats::default();
+        let result = unsafe {
+            editor_measure_text(
+                text.as_ptr().cast(),
+                text.len(),
+                &mut stats,
+            )
+        };
+        assert_eq!(result, 0);
+        assert_eq!(stats.line_count, 3);
+        assert_eq!(stats.max_columns, 4);
     }
 }

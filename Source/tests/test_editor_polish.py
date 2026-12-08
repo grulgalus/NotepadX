@@ -75,9 +75,14 @@ class EditorPolishTests(unittest.TestCase):
     def test_short_status_labels_use_compact_cursor_position(self):
         editor = self.app._current_tab()["editor"]
         editor.insert("1.0", "first\nsecond")
+        self.root.update()
         editor.mark_set("insert", "2.3")
         self.app.short_labels = True
-        self.app._update_stats()
+        with patch(
+            "text_editor.measure_text_stats",
+            side_effect=AssertionError("Cursor movement should reuse text statistics."),
+        ):
+            self.app._update_stats()
         self.assertEqual(self.app.position_label.cget("text"), "2:4")
 
         self.app.short_labels = False
@@ -94,6 +99,13 @@ class EditorPolishTests(unittest.TestCase):
             self.app.position_label.cget("text"),
             "Řádek 2 · Sloupec 4",
         )
+
+    def test_terminal_minimize_preference_is_saved(self):
+        self.app.minimize_terminal_after_start = False
+        self.assertTrue(self.app._save_settings())
+        with open(self.settings_path, "r", encoding="utf-8") as settings_file:
+            settings = json.load(settings_file)
+        self.assertFalse(settings["minimize_terminal_after_start"])
 
     def test_scrollbars_follow_resize_and_preference(self):
         self.root.deiconify()

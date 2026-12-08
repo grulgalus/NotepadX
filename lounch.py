@@ -1,3 +1,4 @@
+import ctypes
 import json
 import os
 import re
@@ -13,6 +14,8 @@ from urllib.request import Request, urlopen
 
 
 APP_VERSION = "0.1.0"
+APP_USER_MODEL_ID = "grulgalus.NotepadX"
+SW_MINIMIZE = 6
 GITHUB_RELEASE_URL = "https://api.github.com/repos/grulgalus/NotepadX/releases/latest"
 PYTHON_DOWNLOAD_URL = "https://www.python.org/downloads/windows/"
 ROOT_DIR = Path(__file__).resolve().parent
@@ -77,6 +80,9 @@ MESSAGES = {
         "lupa_continue_without": "Continuing without Lua plugins.",
         "prompt_enter": "Press Enter to open NotepadX, or type q to quit.",
         "prompt_exit": "Press Enter to exit.",
+        "minimize_terminal_error": "The saved terminal-minimize setting is invalid.",
+        "taskbar_icon_error": "Could not set the NotepadX taskbar identity: {error}",
+        "console_minimize_error": "Could not minimize the launcher terminal: {error}",
         "update_checking": "Checking for updates...",
         "update_current": "NotepadX is up to date ({version}).",
         "update_available": "Update available: {latest} (current: {current}) - {url}",
@@ -146,6 +152,9 @@ MESSAGES = {
         "lupa_continue_without": "Pokračuji bez Lua pluginů.",
         "prompt_enter": "Stiskni Enter pro otevření NotepadX, nebo napiš q pro ukončení.",
         "prompt_exit": "Stiskni Enter pro ukončení.",
+        "minimize_terminal_error": "Uložená volba minimalizace terminálu není platná.",
+        "taskbar_icon_error": "Nepodařilo se nastavit ikonu NotepadX na hlavním panelu: {error}",
+        "console_minimize_error": "Terminál launcheru se nepodařilo minimalizovat: {error}",
         "update_checking": "Kontroluji aktualizace...",
         "update_current": "NotepadX je aktuální ({version}).",
         "update_available": "Je dostupná aktualizace: {latest} (aktuální: {current}) - {url}",
@@ -218,6 +227,23 @@ def _read_python(settings_path):
     if not path.is_absolute():
         path = ROOT_DIR / path
     return path, None
+
+
+def _read_minimize_terminal(settings_path):
+    try:
+        with settings_path.open("r", encoding="utf-8") as settings_file:
+            settings = json.load(settings_file)
+    except FileNotFoundError:
+        return True, None
+    except (OSError, json.JSONDecodeError) as error:
+        return True, str(error)
+
+    if not isinstance(settings, dict):
+        return True, "settings.json must contain a JSON object."
+    minimize = settings.get("minimize_terminal_after_start", True)
+    if isinstance(minimize, bool):
+        return minimize, None
+    return True, "minimize_terminal_after_start must be a boolean."
 
 
 def _save_python_setting(settings_path, python_path):
@@ -409,6 +435,45 @@ def _pause(language, key):
     except EOFError:
         return True
     return answer.strip().casefold() != "q"
+
+
+def _set_taskbar_app_id(language):
+    if os.name != "nt":
+        return
+    try:
+        set_app_id = ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID
+        set_app_id.argtypes = [ctypes.c_wchar_p]
+        set_app_id.restype = ctypes.c_long
+        result = set_app_id(APP_USER_MODEL_ID)
+        if result:
+            raise OSError(f"HRESULT 0x{result & 0xFFFFFFFF:08X}")
+    except (AttributeError, OSError) as error:
+        print(
+            _message(language, "taskbar_icon_error", error=error),
+            file=sys.stderr,
+            flush=True,
+        )
+
+
+def _minimize_console(language):
+    if os.name != "nt":
+        return
+    try:
+        get_console_window = ctypes.windll.kernel32.GetConsoleWindow
+        get_console_window.restype = ctypes.c_void_p
+        window = get_console_window()
+        if not window:
+            return
+        show_window = ctypes.windll.user32.ShowWindow
+        show_window.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        show_window.restype = ctypes.c_bool
+        show_window(window, SW_MINIMIZE)
+    except (AttributeError, OSError) as error:
+        print(
+            _message(language, "console_minimize_error", error=error),
+            file=sys.stderr,
+            flush=True,
+        )
 
 
 def _relaunch_with_python(python_path):
@@ -667,6 +732,9 @@ def _print_startup_info(language, settings_path, settings_error, plugins):
 def main():
     settings_path = _settings_path()
     language, settings_error = _read_language(settings_path)
+    minimize_terminal, minimize_error = _read_minimize_terminal(settings_path)
+    if minimize_error and not settings_error:
+        settings_error = _message(language, "minimize_terminal_error")
     configured_python, python_error = _read_python(settings_path)
     if python_error and not settings_error:
         settings_error = python_error
@@ -792,6 +860,9 @@ def main():
     _check_updates(language)
     if not _pause(language, "prompt_enter"):
         return 0
+    _set_taskbar_app_id(language)
+    if minimize_terminal:
+        _minimize_console(language)
     sys.path.insert(0, str(SOURCE_DIR))
     runpy.run_path(str(ENTRY_POINT), run_name="__main__")
     return 0

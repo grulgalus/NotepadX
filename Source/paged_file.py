@@ -12,6 +12,7 @@ from pathlib import Path
 PAGE_LINES = 10_000
 PAGE_BYTES = 4 * 1024 * 1024
 IO_CHUNK_BYTES = 1024 * 1024
+RUST_TEXT_STATS_MIN_CHARS = 32 * 1024
 
 
 class _RustPage(ctypes.Structure):
@@ -19,6 +20,13 @@ class _RustPage(ctypes.Structure):
         ("start", ctypes.c_uint64),
         ("end", ctypes.c_uint64),
         ("newline_count", ctypes.c_uint64),
+    ]
+
+
+class _RustTextStats(ctypes.Structure):
+    _fields_ = [
+        ("line_count", ctypes.c_uint64),
+        ("max_columns", ctypes.c_uint64),
     ]
 
 
@@ -57,10 +65,47 @@ def _load_rust_scanner():
         ctypes.c_size_t,
     ]
     scan.restype = ctypes.c_int
-    return scan
+    try:
+        measure_text = scanner.editor_measure_text
+    except AttributeError:
+        measure_text = None
+    if measure_text is not None:
+        measure_text.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.POINTER(_RustTextStats),
+        ]
+        measure_text.restype = ctypes.c_int
+    return scan, measure_text
 
 
-_RUST_SCANNER = _load_rust_scanner()
+_RUST_SCANNER, _RUST_MEASURE_TEXT = _load_rust_scanner() or (None, None)
+
+
+def _measure_text_stats_python(content):
+    return (
+        content.count("\n") + 1,
+        max((len(line) for line in content.split("\n")), default=0),
+    )
+
+
+def measure_text_stats(content):
+    if _RUST_MEASURE_TEXT is None or len(content) < RUST_TEXT_STATS_MIN_CHARS:
+        return _measure_text_stats_python(content)
+    try:
+        encoded_content = content.encode("utf-8")
+    except UnicodeEncodeError:
+        return _measure_text_stats_python(content)
+
+    stats = _RustTextStats()
+    result = _RUST_MEASURE_TEXT(
+        encoded_content,
+        len(encoded_content),
+        ctypes.byref(stats),
+    )
+    if result:
+        raise OSError(f"Rust text statistics failed with code {result}.")
+    return stats.line_count, stats.max_columns
 
 
 @dataclass
