@@ -78,6 +78,7 @@ TRANSLATIONS = {
         "short_labels_error": "The saved short-label setting is invalid.",
         "trusted_plugins_error": "The saved plugin trust list is invalid.",
         "settings_save_error": "Could not save settings",
+        "python_path_error": "The saved Python executable path is invalid.",
         "plugins_menu": "Plugins",
         "plugin_manager_window": "Plugin manager",
         "plugin_manager_header": "Plugin manager",
@@ -210,6 +211,7 @@ TRANSLATIONS = {
         "short_labels_error": "Uložené zkrácené popisky nejsou platné.",
         "trusted_plugins_error": "Uložený seznam důvěryhodných pluginů není platný.",
         "settings_save_error": "Nastavení se nepodařilo uložit",
+        "python_path_error": "Uložená cesta k Pythonu není platná.",
         "plugins_menu": "Pluginy",
         "plugin_manager_window": "Správce pluginů",
         "plugin_manager_header": "Správce pluginů",
@@ -318,6 +320,7 @@ class TextEditor:
         self.line_numbers = True
         self.autosave = False
         self.encoding = "utf-8"
+        self.python_path = ""
         self.autosave_after_id = None
         self.word_wrap = False
         self.short_labels = True
@@ -1043,6 +1046,12 @@ class TextEditor:
         if settings_path != self.settings_path:
             self.settings_migration_source = settings_path
 
+        python_path = settings.get("python", self.python_path)
+        if isinstance(python_path, str):
+            self.python_path = python_path
+        else:
+            self.settings_load_error = self._t("python_path_error")
+
         language = settings.get("language", self.language)
         if isinstance(language, str) and language in TRANSLATIONS:
             self.language = language
@@ -1126,6 +1135,7 @@ class TextEditor:
             "autosave": self.autosave,
             "encoding": self.encoding,
             "language": self.language,
+            "python": self.python_path,
             "short_labels": self.short_labels,
             "trusted_plugins": self.trusted_plugins,
         }

@@ -26,6 +26,11 @@ MESSAGES = {
         "settings_language": "Interface language: {language} ({code})",
         "settings_file": "Settings file: {path}",
         "settings_error": "Settings warning: {error}",
+        "python_setting_invalid": (
+            "Configured Python {python} is missing or does not have Tkinter; "
+            "ignoring the setting."
+        ),
+        "python_setting_relaunch": "Using Python configured in settings: {python}.",
         "python_version": "Python: {version}",
         "python_executable": "Python executable: {path}",
         "source_dir": "Editor source: {path}",
@@ -84,6 +89,11 @@ MESSAGES = {
         "settings_language": "Jazyk rozhraní: {language} ({code})",
         "settings_file": "Soubor nastavení: {path}",
         "settings_error": "Upozornění k nastavení: {error}",
+        "python_setting_invalid": (
+            "Nastavený Python {python} chybí nebo nemá Tkinter; "
+            "nastavení ignoruji."
+        ),
+        "python_setting_relaunch": "Používám Python nastavený v settings: {python}.",
         "python_version": "Python: {version}",
         "python_executable": "Použitý Python: {path}",
         "source_dir": "Zdroj editoru: {path}",
@@ -169,6 +179,32 @@ def _read_language(settings_path):
     if not isinstance(language, str) or language not in MESSAGES:
         return "en", f"Unsupported interface language: {language!r}."
     return language, None
+
+
+def _read_python(settings_path):
+    try:
+        with settings_path.open("r", encoding="utf-8") as settings_file:
+            settings = json.load(settings_file)
+    except FileNotFoundError:
+        return None, None
+    except (OSError, json.JSONDecodeError) as error:
+        return None, str(error)
+
+    if not isinstance(settings, dict):
+        return None, "settings.json must contain a JSON object."
+    python_path = settings.get("python")
+    if python_path is None:
+        return None, None
+    if not isinstance(python_path, str):
+        return None, "The 'python' setting must be a path string."
+    python_path = python_path.strip()
+    if not python_path:
+        return None, None
+
+    path = Path(python_path).expanduser()
+    if not path.is_absolute():
+        path = ROOT_DIR / path
+    return path, None
 
 
 def _message(locale, key, **values):
@@ -309,7 +345,7 @@ def _pause(language, key):
 
 def _relaunch_with_python(python_path):
     environment = os.environ.copy()
-    environment["NOTEPADX_LUA_RUNTIME_RELAUNCHED"] = "1"
+    environment.pop("NOTEPADX_LUA_RUNTIME_RELAUNCHED", None)
     return subprocess.run(
         [
             str(python_path),
@@ -549,6 +585,9 @@ def _print_startup_info(language, settings_path, settings_error, plugins):
 def main():
     settings_path = _settings_path()
     language, settings_error = _read_language(settings_path)
+    configured_python, python_error = _read_python(settings_path)
+    if python_error and not settings_error:
+        settings_error = python_error
     if not ENTRY_POINT.is_file():
         print(
             _message(language, "source_missing", path=ENTRY_POINT),
@@ -556,6 +595,40 @@ def main():
             flush=True,
         )
         return 1
+    if configured_python:
+        if not configured_python.is_file():
+            settings_error = settings_error or _message(
+                language,
+                "python_setting_invalid",
+                python=configured_python,
+            )
+            configured_python = None
+        else:
+            current_python = os.path.normcase(os.path.abspath(sys.executable))
+            selected_python = os.path.normcase(
+                os.path.abspath(configured_python)
+            )
+            if selected_python != current_python:
+                if not _python_has_features(configured_python):
+                    settings_error = settings_error or _message(
+                        language,
+                        "python_setting_invalid",
+                        python=configured_python,
+                    )
+                else:
+                    print(
+                        _message(
+                            language,
+                            "python_setting_relaunch",
+                            python=configured_python,
+                        ),
+                        flush=True,
+                    )
+                    try:
+                        return _relaunch_with_python(configured_python)
+                    except OSError as error:
+                        print(str(error), file=sys.stderr, flush=True)
+                        return 1
     try:
         plugins = _available_plugins()
     except OSError as error:
@@ -591,31 +664,27 @@ def main():
         _pause(language, "prompt_exit")
         return 1
 
-    if not os.environ.get("NOTEPADX_LUA_RUNTIME_RELAUNCHED"):
-        if not _current_python_has_lua():
-            alternate_python = _find_python_with_lua()
-            if alternate_python and _ask(
-                language,
-                "lupa_alternate_prompt",
-                default=True,
-                python=alternate_python,
-            ):
-                return _switch_to_python(language, alternate_python)
-            if _ask(language, "lupa_install_prompt"):
-                lua_installed = _install_lua_support(language)
-                if not lua_installed:
-                    if alternate_python and _ask(
-                        language,
-                        "lupa_alternate_retry_prompt",
-                        python=alternate_python,
-                    ):
-                        return _switch_to_python(language, alternate_python)
-                    print(
-                        _message(language, "lupa_continue_without"),
-                        flush=True,
-                    )
-            else:
+    if not _current_python_has_lua():
+        alternate_python = _find_python_with_lua()
+        if alternate_python and _ask(
+            language,
+            "lupa_alternate_prompt",
+            default=True,
+            python=alternate_python,
+        ):
+            return _switch_to_python(language, alternate_python)
+        if _ask(language, "lupa_install_prompt"):
+            lua_installed = _install_lua_support(language)
+            if not lua_installed:
+                if alternate_python and _ask(
+                    language,
+                    "lupa_alternate_retry_prompt",
+                    python=alternate_python,
+                ):
+                    return _switch_to_python(language, alternate_python)
                 print(_message(language, "lupa_continue_without"), flush=True)
+        else:
+            print(_message(language, "lupa_continue_without"), flush=True)
 
     _print_startup_info(language, settings_path, settings_error, plugins)
     _check_updates(language)
