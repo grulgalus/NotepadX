@@ -1,0 +1,35 @@
+# NotepadX installation
+
+NotepadX is a native Tkinter desktop application. It requires Python 3.10 or
+newer with Tkinter available. Tkinter is part of many Python distributions; if
+it is missing, install Python with Tcl/Tk support and run the installer again.
+
+From this folder, run:
+
+```text
+python install.py
+```
+
+The installer checks the required Python and Tkinter setup. It asks before
+installing optional packages from `requirements.txt` (currently used for Lua
+plugins), and separately asks before building the optional Rust scanner. If
+either optional feature is skipped or unavailable, the editor continues with
+Python plugins and/or the Python large-file scanner.
+
+From the NotepadX folder (the parent of `Source`), start the editor with
+dependency prompts and update information:
+
+```text
+python lounch.py
+```
+
+Press Enter after reviewing the startup information to open the editor. The
+launcher checks GitHub Releases and reports a newer version; it does not
+download or install application updates automatically.
+
+On Windows, if Lua support is missing in the active Python, the launcher can
+use another installed Python that already has both Tkinter and Lupa. Otherwise,
+it asks before installing Lupa. Tkinter is included with Python's Tcl/Tk
+component and cannot be installed with pip.
+
+The installer does not build an executable.

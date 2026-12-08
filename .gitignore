@@ -1,0 +1,10 @@
+settings.json
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.venv/
+Source/rust/target/
+Source/build/
+Source/dist/
+*.exe
+*.msi
