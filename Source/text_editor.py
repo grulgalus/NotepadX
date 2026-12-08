@@ -762,7 +762,6 @@ class TextEditor:
             fg=self.muted,
             font=("Segoe UI", 9),
         )
-        self.page_label.pack(side="right", padx=(8, 8))
         self.previous_page_button = ttk.Button(
             status,
             text="‹",
@@ -770,7 +769,6 @@ class TextEditor:
             style="Tool.TButton",
             width=3,
         )
-        self.previous_page_button.pack(side="right")
         self.next_page_button = ttk.Button(
             status,
             text="›",
@@ -778,7 +776,6 @@ class TextEditor:
             style="Tool.TButton",
             width=3,
         )
-        self.next_page_button.pack(side="right", padx=(0, 4))
         self.encoding_label = tk.Label(
             status,
             text=self._encoding_label(self.encoding),
@@ -787,13 +784,6 @@ class TextEditor:
             font=("Segoe UI", 9),
         )
         self.encoding_label.pack(side="right", padx=(14, 0))
-        tk.Label(
-            status,
-            text="TEXT",
-            bg=self.panel,
-            fg=self.accent,
-            font=("Segoe UI", 8, "bold"),
-        ).pack(side="right")
 
     def open_settings(self):
         dialog = tk.Toplevel(self.root)
@@ -1802,8 +1792,15 @@ class TextEditor:
             self.page_label.configure(text="")
             self.previous_page_button.configure(state="disabled")
             self.next_page_button.configure(state="disabled")
+            self.page_label.pack_forget()
+            self.previous_page_button.pack_forget()
+            self.next_page_button.pack_forget()
             return
 
+        if not self.page_label.winfo_manager():
+            self.page_label.pack(side="right", padx=(8, 8))
+            self.previous_page_button.pack(side="right")
+            self.next_page_button.pack(side="right", padx=(0, 4))
         page_index = tab["page_index"]
         self.page_label.configure(
             text=self._t(
