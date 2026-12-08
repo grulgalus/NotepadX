@@ -42,4 +42,16 @@ never compiles Lupa from source. If no wheel is available for the active Python,
 use an installed Python that already has Lupa. Tkinter is included with Python's
 Tcl/Tk component and cannot be installed with pip.
 
+## Editor basics
+
+- Choose **File > Open Folder** to set the project shown in the left-hand
+  explorer. Expand folders and double-click a file to open it. The selected
+  project folder is saved in `settings.json`.
+- **File > Open Recent** lists up to 12 recently opened or saved files.
+- Press **Ctrl+F** to find text or **Ctrl+H** to find and replace. Use Enter
+  and Shift+Enter to move between matches; replacement supports the current
+  match or all matches.
+- For paged large files, search and replace operate on the currently open
+  block, not the entire file.
+
 The installer does not build an executable.

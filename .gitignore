@@ -8,3 +8,6 @@ Source/build/
 Source/dist/
 *.exe
 *.msi
+# Personal plugins stay local; shipped samples live in Examples/Plugins.
+Plugins/*.py
+Plugins/*.lua

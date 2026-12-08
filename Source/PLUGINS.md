@@ -1,13 +1,36 @@
-# NotepadX plugins
+# NotepadX Plugins
 
-Plugins are loaded from:
+## Plugin folders
 
-`Documents/NotepadX/Plugins`
+NotepadX loads plugins from `Documents/NotepadX/Plugins`. Put your personal
+`.py` and `.lua` plugins in that folder. Personal plugin files are intentionally
+not tracked in Git.
+
+The repository's example plugins are in `Examples/Plugins`. They are not loaded
+automatically. Copy any example you want to use into your active `Plugins`
+folder.
 
 Each `.py` or `.lua` file must define `register(api)`. Plugins execute as regular
 code with the current user's permissions; they are not sandboxed. The editor
 asks for approval before running a new or changed plugin. Approval is tied to
 the file's contents, so changing a plugin requires approval again.
+
+## Included examples
+
+The `Examples/Plugins` folder contains Python and Lua versions of these
+commands:
+
+- `uppercase_selection` and `lowercase_selection` convert the selection.
+- `word_count` reports word and character counts for the current editor block.
+- `sort_selected_lines` sorts the selected lines alphabetically.
+- `trim_trailing_whitespace` removes trailing spaces and tabs from the current
+  editor block.
+- `editor_panel_example` adds a command that opens a panel inside the editor.
+
+The text-processing commands work on the current block when a large file is
+paged. Python plugins need no additional package. Lua plugins require Lupa.
+The launcher can install Lupa from a compatible prebuilt wheel or use another
+installed Python that already has Lupa and Tkinter.
 
 ## Python
 
@@ -21,27 +44,6 @@ def register(api):
     api.register_command("Uppercase selection", uppercase_selection)
     api.on("save", lambda event: api.set_status(f"Saved: {event.path}"))
 ```
-
-Python plugins need no additional package.
-
-## Included example plugins
-
-The default `Plugins` folder includes these Python commands:
-
-- `uppercase_selection.py` and `lowercase_selection.py` convert the selection.
-- `word_count.py` reports word and character counts for the current editor block.
-- `sort_selected_lines.py` sorts the selected lines alphabetically.
-- `trim_trailing_whitespace.py` removes trailing spaces and tabs from the
-  current editor block.
-
-The text-processing commands work on the current block when a large file is
-paged. The editor asks for approval before loading these new plugin files.
-
-Matching Lua files (`uppercase_selection.lua`, `lowercase_selection.lua`,
-`word_count.lua`, `sort_selected_lines.lua`, and
-`trim_trailing_whitespace.lua`) are included beside the Python examples.
-Lua requires the optional Lupa package. The launcher offers to install it, or
-can switch to another installed Python that already has Lupa and Tkinter.
 
 ## Lua
 
@@ -77,6 +79,12 @@ end
 - `api.insert_text(text)` inserts text at the cursor.
 - `api.get_file_path()` returns the active file path, or `None`/`nil`.
 - `api.set_status(text)` displays a message in the status bar.
+- `api.create_panel(title)` opens a panel docked inside the editor.
+
+Plugin panels provide `add_label(text)`, `add_button(text, callback)`,
+`add_entry(initial_text="")`, and `add_text_area(text="", height=8,
+read_only=True)`. Entry handles provide `get()` and `set(text)`. Panels also
+provide `show()`, `close()`, `exists()`, and `set_title(title)`.
 
 For paged large files, text APIs operate on the currently open block, not the
 entire file.

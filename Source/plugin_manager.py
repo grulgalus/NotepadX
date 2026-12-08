@@ -1,9 +1,10 @@
 import importlib.util
 import sys
+import tkinter as tk
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from tkinter import messagebox, TclError
+from tkinter import messagebox, TclError, ttk
 
 
 PLUGIN_EVENTS = frozenset({"open", "save", "change"})
@@ -14,6 +15,106 @@ class PluginEvent:
     name: str
     path: str | None
     paged: bool
+
+
+class PluginPanelEntryAPI:
+    def __init__(self, widget):
+        self._widget = widget
+
+    def get(self):
+        return self._widget.get()
+
+    def set(self, value):
+        self._widget.delete(0, "end")
+        self._widget.insert(0, str(value))
+
+
+class PluginPanelAPI:
+    def __init__(self, editor, manager, plugin_name, container, content, title_label):
+        self._editor = editor
+        self._manager = manager
+        self._plugin_name = plugin_name
+        self._container = container
+        self._content = content
+        self._title_label = title_label
+
+    @property
+    def frame(self):
+        return self._require_open()
+
+    def exists(self):
+        try:
+            return bool(self._container.winfo_exists())
+        except TclError:
+            return False
+
+    def show(self):
+        self._editor._show_plugin_panel(self._plugin_name)
+
+    def close(self):
+        self._editor._close_plugin_panel(self._plugin_name)
+
+    def set_title(self, title):
+        self._require_open()
+        self._title_label.configure(text=str(title))
+
+    def add_label(self, text):
+        widget = ttk.Label(
+            self._require_open(),
+            text=str(text),
+            style="PluginPanel.TLabel",
+        )
+        widget.pack(fill="x", padx=12, pady=5)
+        return widget
+
+    def add_button(self, text, callback):
+        if not callable(callback):
+            raise TypeError("Plugin panel button callback must be callable.")
+        widget = ttk.Button(
+            self._require_open(),
+            text=str(text),
+            command=lambda: self._manager._run_command(
+                self._plugin_name,
+                callback,
+            ),
+            style="Tool.TButton",
+        )
+        widget.pack(anchor="w", padx=12, pady=5)
+        return widget
+
+    def add_entry(self, initial_text=""):
+        widget = ttk.Entry(self._require_open())
+        if initial_text:
+            widget.insert(0, str(initial_text))
+        widget.pack(fill="x", padx=12, pady=5)
+        return PluginPanelEntryAPI(widget)
+
+    def add_text_area(self, text="", height=8, read_only=True):
+        height = int(height)
+        if not 1 <= height <= 40:
+            raise ValueError("Plugin panel text area height must be from 1 to 40.")
+        widget = tk.Text(
+            self._require_open(),
+            height=height,
+            wrap="word",
+            bg=self._editor.editor_background,
+            fg=self._editor.text_color,
+            insertbackground=self._editor.accent,
+            relief="flat",
+            bd=0,
+            padx=8,
+            pady=6,
+        )
+        widget.insert("1.0", str(text))
+        if read_only:
+            widget.configure(state="disabled")
+        widget.pack(fill="both", expand=True, padx=12, pady=5)
+        return widget
+
+    def _require_open(self):
+        if not self.exists():
+            raise RuntimeError("The plugin panel is closed.")
+        return self._content
 
 
 class PluginAPI:
@@ -27,6 +128,13 @@ class PluginAPI:
 
     def on(self, event_name, callback):
         self._manager.register_hook(self._plugin_name, event_name, callback)
+
+    def create_panel(self, title):
+        return self._editor._create_plugin_panel(
+            self._plugin_name,
+            str(title),
+            self._manager,
+        )
 
     def get_text(self, selection_only=False):
         tab = self._editor._current_tab()
@@ -95,6 +203,7 @@ class PluginManager:
         return loaded, errors
 
     def clear(self):
+        self.editor._close_plugin_panels()
         self.commands.clear()
         for callbacks in self.hooks.values():
             callbacks.clear()
@@ -178,6 +287,7 @@ class PluginManager:
         self.lua_runtimes.append(runtime)
 
     def _remove_plugin(self, plugin_name):
+        self.editor._close_plugin_panel(plugin_name)
         self.commands = [
             item for item in self.commands if item[0] != plugin_name
         ]

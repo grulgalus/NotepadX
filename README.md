@@ -1,0 +1,55 @@
+# NotepadX
+
+NotepadX is a native desktop plain-text editor built with Python and Tkinter.
+It is a desktop application, not a web app.
+
+## Features
+
+- Multiple open documents with configurable fonts, themes, tab width, and zoom.
+- Line numbers, live line and column statistics, and cursor position.
+- Project folder explorer and a menu of recently opened files.
+- Find and replace, word wrapping, and configurable scrollbars.
+- Paged editing for large files, with an optional Rust scanner.
+- Python plugins and optional Lua plugins, including panels embedded in the
+  editor.
+
+## Requirements
+
+- Python 3.10 or newer with Tkinter available.
+- Lupa is optional and required only for Lua plugins.
+- The Rust scanner is optional; the Python scanner is used when it is
+  unavailable.
+
+## Install
+
+From the repository root, run the installer from `Source`:
+
+```text
+cd Source
+python install.py
+```
+
+The installer asks before adding optional dependencies. The editor can still
+run without Lua support or the Rust scanner.
+
+## Run
+
+From the repository root:
+
+```text
+python lounch.py
+```
+
+Review the startup information and press Enter to open the editor. The launcher
+checks for a newer GitHub release but does not download updates automatically.
+
+## Plugins
+
+Personal plugins go in the active `Plugins` folder. Example Python and Lua
+plugins are in [`Examples/Plugins`](Examples/Plugins); copy any example you
+want to use into the active plugin folder. Plugins run with the current user's
+permissions and are not sandboxed. The editor asks for approval before loading
+a new or changed plugin.
+
+See [plugin documentation](Source/PLUGINS.md) for the plugin API and
+[installation notes](Source/INSTALL.md) for interpreter selection and setup.

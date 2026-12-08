@@ -10,7 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
 from paged_file import scan_file
-from plugin_manager import PluginManager
+from plugin_manager import PluginManager, PluginPanelAPI
 
 
 TRANSLATIONS = {
@@ -18,6 +18,7 @@ TRANSLATIONS = {
         "window_title": "NotepadX",
         "tagline": "SIMPLE. CLEAR. YOUR WAY.",
         "file_menu": "File",
+        "edit_menu": "Edit",
         "settings_menu": "Settings",
         "view_menu": "View",
         "editor_settings": "Editor settings",
@@ -27,14 +28,39 @@ TRANSLATIONS = {
         "zoom_status": "Font size: {size} pt",
         "toggle_line_numbers": "Toggle line numbers",
         "toggle_word_wrap": "Toggle word wrap",
+        "toggle_project_explorer": "Toggle project explorer",
         "new_file": "New file",
         "open_file": "Open file…",
+        "open_folder": "Open folder…",
+        "open_recent": "Open recent",
+        "no_recent_files": "No recent files",
+        "missing_recent_file": " (missing)",
         "save": "Save",
         "save_as": "Save as…",
         "close_tab": "Close tab",
         "exit": "Exit",
         "new_button": "＋  New",
         "open_button": "Open",
+        "project_title": "PROJECT",
+        "refresh_project": "Refresh",
+        "project_folder_error": "Could not read folder: {path}",
+        "project_folder_status": "Project folder: {path}",
+        "project_folder_setting_error": "The saved project folder is invalid.",
+        "recent_files_error": "The saved recent-file list is invalid.",
+        "find": "Find…",
+        "find_replace": "Find and replace…",
+        "find_label": "Find",
+        "replace_label": "Replace",
+        "previous_match": "Previous",
+        "next_match": "Next",
+        "replace_one": "Replace",
+        "replace_all": "Replace all",
+        "match_case": "Match case",
+        "search_none": "No matches",
+        "search_matches": "{count} matches",
+        "search_count": "{current} of {total}",
+        "search_replaced": "Replaced {count} occurrence(s)",
+        "search_scope_block": "Search is limited to the current block in a large file.",
         "lines": "LINES",
         "columns": "COLUMNS",
         "position": "POSITION",
@@ -52,6 +78,7 @@ TRANSLATIONS = {
         "tab_width": "Tab width",
         "encoding": "Default encoding",
         "word_wrap": "Wrap long lines",
+        "auto_hide_scrollbars": "Hide scrollbars when not needed",
         "line_numbers": "Show line numbers",
         "autosave": "Auto-save every minute",
         "autosave_note": "Auto-save works for files that already have a name.",
@@ -69,6 +96,7 @@ TRANSLATIONS = {
         "theme_error": "The saved theme is not supported.",
         "font_size_error": "The saved font size is invalid.",
         "word_wrap_error": "The saved line-wrap setting is invalid.",
+        "auto_hide_scrollbars_error": "The saved scrollbar setting is invalid.",
         "language_error": "The saved interface language is not supported.",
         "font_family_error": "The saved font family is not supported.",
         "tab_width_error": "The saved tab width is invalid.",
@@ -145,12 +173,14 @@ TRANSLATIONS = {
         "confirm_close": "Save changes to “{name}” before closing?",
         "confirm_exit": "Save changes to “{name}” before exiting?",
         "line_position": "Line {line} · Column {column}",
+        "line_position_short": "{line}:{column}",
         "settings_warning_title": "Editor settings",
     },
     "cs": {
         "window_title": "NotepadX",
         "tagline": "JEDNODUŠE. PŘEHLEDNĚ. PO SVÉM.",
         "file_menu": "Soubor",
+        "edit_menu": "Úpravy",
         "settings_menu": "Nastavení",
         "view_menu": "Zobrazit",
         "editor_settings": "Nastavení editoru",
@@ -160,14 +190,39 @@ TRANSLATIONS = {
         "zoom_status": "Velikost písma: {size} bodů",
         "toggle_line_numbers": "Přepnout čísla řádků",
         "toggle_word_wrap": "Přepnout zalamování",
+        "toggle_project_explorer": "Přepnout průzkumník projektu",
         "new_file": "Nový soubor",
         "open_file": "Otevřít soubor…",
+        "open_folder": "Otevřít složku…",
+        "open_recent": "Nedávné soubory",
+        "no_recent_files": "Žádné nedávné soubory",
+        "missing_recent_file": " (chybí)",
         "save": "Uložit",
         "save_as": "Uložit jako…",
         "close_tab": "Zavřít kartu",
         "exit": "Ukončit",
         "new_button": "＋  Nový",
         "open_button": "Otevřít",
+        "project_title": "PROJEKT",
+        "refresh_project": "Obnovit",
+        "project_folder_error": "Složku se nepodařilo načíst: {path}",
+        "project_folder_status": "Složka projektu: {path}",
+        "project_folder_setting_error": "Uložená složka projektu není platná.",
+        "recent_files_error": "Uložený seznam nedávných souborů není platný.",
+        "find": "Najít…",
+        "find_replace": "Najít a nahradit…",
+        "find_label": "Najít",
+        "replace_label": "Nahradit",
+        "previous_match": "Předchozí",
+        "next_match": "Další",
+        "replace_one": "Nahradit",
+        "replace_all": "Nahradit vše",
+        "match_case": "Rozlišovat velikost písmen",
+        "search_none": "Nic nenalezeno",
+        "search_matches": "Počet shod: {count}",
+        "search_count": "{current} z {total}",
+        "search_replaced": "Nahrazeno výskytů: {count}",
+        "search_scope_block": "Ve velkém souboru se hledá jen v právě otevřeném bloku.",
         "lines": "ŘÁDKŮ",
         "columns": "SLOUPCŮ",
         "position": "POZICE",
@@ -185,6 +240,7 @@ TRANSLATIONS = {
         "tab_width": "Šířka tabulátoru",
         "encoding": "Výchozí kódování",
         "word_wrap": "Zalamovat dlouhé řádky",
+        "auto_hide_scrollbars": "Skrývat nepotřebné posuvníky",
         "line_numbers": "Zobrazovat čísla řádků",
         "autosave": "Automaticky ukládat každou minutu",
         "autosave_note": "Automatické ukládání funguje u pojmenovaných souborů.",
@@ -202,6 +258,7 @@ TRANSLATIONS = {
         "theme_error": "Uložený barevný motiv není podporovaný.",
         "font_size_error": "Uložená velikost písma není platná.",
         "word_wrap_error": "Uložená volba zalamování řádků není platná.",
+        "auto_hide_scrollbars_error": "Uložená volba posuvníků není platná.",
         "language_error": "Uložený jazyk rozhraní není podporovaný.",
         "font_family_error": "Uložený typ písma není podporovaný.",
         "tab_width_error": "Uložená šířka tabulátoru není platná.",
@@ -279,6 +336,7 @@ TRANSLATIONS = {
         "confirm_close": "Chceš před zavřením uložit změny v souboru „{name}“?",
         "confirm_exit": "Chceš před ukončením uložit změny v souboru „{name}“?",
         "line_position": "Řádek {line} · Sloupec {column}",
+        "line_position_short": "{line}:{column}",
         "settings_warning_title": "Nastavení editoru",
     },
 }
@@ -302,10 +360,19 @@ class TextEditor:
                 os.path.dirname(os.path.abspath(__file__))
             )
         self.plugins_folder = os.path.join(self.folder, "Plugins")
+        self.project_folder = self.folder
+        self.recent_files = []
+        self.project_root_item = None
+        self.project_populated_items = set()
+        self.search_after_id = None
+        self.search_match_index = None
+        self.search_match_tab = None
+        self.search_match_query = None
         self.plugin_manager_panel = None
         self.plugin_manager_window = None
         self.plugin_manager_tree = None
         self.plugin_manager_mode = None
+        self.plugin_panels = {}
         self.tabs = {}
         self.pending_file_paths = []
         self.loading = False
@@ -323,6 +390,7 @@ class TextEditor:
         self.python_path = ""
         self.autosave_after_id = None
         self.word_wrap = False
+        self.auto_hide_scrollbars = True
         self.short_labels = True
         self.trusted_plugins = {}
         if os.name == "nt":
@@ -542,6 +610,12 @@ class TextEditor:
             foreground=self.text_color,
             font=("Segoe UI", 9, "bold"),
         )
+        style.configure(
+            "PluginPanel.TLabel",
+            background=self.card,
+            foreground=self.text_color,
+            font=("Segoe UI", 10),
+        )
         style.map(
             "Plugin.Treeview",
             background=[("selected", self.accent)],
@@ -571,12 +645,48 @@ class TextEditor:
         )
         file_menu.add_command(label=self._t("new_file"), accelerator="Ctrl+N", command=self.new_file)
         file_menu.add_command(label=self._t("open_file"), accelerator="Ctrl+O", command=self.open_file)
+        file_menu.add_command(
+            label=self._t("open_folder"),
+            accelerator="Ctrl+Shift+O",
+            command=self.open_folder,
+        )
+        recent_menu = tk.Menu(
+            file_menu,
+            tearoff=False,
+            bg=self.panel,
+            fg=self.text_color,
+            activebackground=self.card,
+            activeforeground=self.accent,
+            borderwidth=0,
+            font=("Segoe UI", 10),
+        )
+        file_menu.add_cascade(label=self._t("open_recent"), menu=recent_menu)
         file_menu.add_separator()
         file_menu.add_command(label=self._t("save"), accelerator="Ctrl+S", command=self.save_file)
         file_menu.add_command(label=self._t("save_as"), accelerator="Ctrl+Shift+S", command=self.save_as)
         file_menu.add_separator()
         file_menu.add_command(label=self._t("close_tab"), accelerator="Ctrl+W", command=self.close_current_tab)
         file_menu.add_command(label=self._t("exit"), command=self.close_application)
+        edit_menu = tk.Menu(
+            menu,
+            tearoff=False,
+            bg=self.panel,
+            fg=self.text_color,
+            activebackground=self.card,
+            activeforeground=self.accent,
+            borderwidth=0,
+            font=("Segoe UI", 10),
+        )
+        edit_menu.add_command(
+            label=self._t("find"),
+            accelerator="Ctrl+F",
+            command=lambda: self._show_search_panel(replace=False),
+        )
+        edit_menu.add_command(
+            label=self._t("find_replace"),
+            accelerator="Ctrl+H",
+            command=lambda: self._show_search_panel(replace=True),
+        )
         settings_menu = tk.Menu(
             menu,
             tearoff=False,
@@ -630,6 +740,12 @@ class TextEditor:
             label=self._t("plugin_manager_window"),
             command=self._show_plugin_manager,
         )
+        view_menu.add_separator()
+        view_menu.add_command(
+            label=self._t("toggle_project_explorer"),
+            accelerator="Ctrl+B",
+            command=self._toggle_project_explorer,
+        )
         plugins_menu = tk.Menu(
             menu,
             tearoff=False,
@@ -650,16 +766,54 @@ class TextEditor:
         )
         plugins_menu.add_separator()
         menu.add_cascade(label=self._t("file_menu"), menu=file_menu)
+        menu.add_cascade(label=self._t("edit_menu"), menu=edit_menu)
         menu.add_cascade(label=self._t("settings_menu"), menu=settings_menu)
         menu.add_cascade(label=self._t("view_menu"), menu=view_menu)
         menu.add_cascade(label=self._t("plugins_menu"), menu=plugins_menu)
         self.root.configure(menu=menu)
         self.menu = menu
         self.file_menu = file_menu
+        self.edit_menu = edit_menu
+        self.recent_menu = recent_menu
         self.settings_menu = settings_menu
         self.view_menu = view_menu
         self.plugins_menu = plugins_menu
         self.plugin_menu_dynamic_start = plugins_menu.index("end") + 1
+        self._refresh_recent_menu()
+
+    def _refresh_recent_menu(self):
+        if not hasattr(self, "recent_menu"):
+            return
+        self.recent_menu.delete(0, "end")
+        if not self.recent_files:
+            self.recent_menu.add_command(
+                label=self._t("no_recent_files"),
+                state="disabled",
+            )
+            return
+        for path in self.recent_files[:12]:
+            exists = os.path.isfile(path)
+            label = f"{os.path.basename(path)} — {os.path.dirname(path)}"
+            if not exists:
+                label += self._t("missing_recent_file")
+            self.recent_menu.add_command(
+                label=label,
+                state="normal" if exists else "disabled",
+                command=lambda current=path: self._load_file(current),
+            )
+
+    def _record_recent_file(self, path):
+        absolute_path = os.path.abspath(path)
+        path_key = os.path.normcase(absolute_path)
+        self.recent_files = [
+            recent
+            for recent in self.recent_files
+            if os.path.normcase(os.path.abspath(recent)) != path_key
+        ]
+        self.recent_files.insert(0, absolute_path)
+        self.recent_files = self.recent_files[:12]
+        self._refresh_recent_menu()
+        self._save_settings()
 
     def _create_header(self):
         header = tk.Frame(self.root, bg=self.panel, padx=16, pady=8)
@@ -732,14 +886,655 @@ class TextEditor:
     def _create_workspace(self):
         self.workspace = ttk.Panedwindow(self.root, orient="horizontal")
         self.workspace.pack(fill="both", expand=True)
-        self.notebook = ttk.Notebook(self.workspace)
-        self.workspace.add(self.notebook, weight=4)
+        self.project_panel = ttk.Frame(self.workspace)
+        self.workspace.add(self.project_panel, weight=1)
+
+        project_header = tk.Frame(self.project_panel, bg=self.panel, padx=10, pady=8)
+        project_header.pack(fill="x")
+        self.project_title_label = tk.Label(
+            project_header,
+            text=self._t("project_title"),
+            bg=self.panel,
+            fg=self.muted,
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.project_title_label.pack(side="left")
+        self.project_refresh_button = ttk.Button(
+            project_header,
+            text=self._t("refresh_project"),
+            command=self._refresh_project_tree,
+            style="Tool.TButton",
+        )
+        self.project_refresh_button.pack(side="right", padx=(5, 0))
+        self.open_folder_button = ttk.Button(
+            project_header,
+            text=self._t("open_folder"),
+            command=self.open_folder,
+            style="Tool.TButton",
+        )
+        self.open_folder_button.pack(side="right")
+
+        tree_frame = ttk.Frame(self.project_panel)
+        tree_frame.pack(fill="both", expand=True)
+        self.project_tree = ttk.Treeview(
+            tree_frame,
+            show="tree",
+            style="Plugin.Treeview",
+            selectmode="browse",
+        )
+        project_scrollbar = ttk.Scrollbar(
+            tree_frame,
+            orient="vertical",
+            command=self.project_tree.yview,
+            style="Vertical.TScrollbar",
+        )
+        self.project_tree.configure(yscrollcommand=project_scrollbar.set)
+        self.project_tree.pack(side="left", fill="both", expand=True)
+        project_scrollbar.pack(side="right", fill="y")
+        self.project_tree.bind("<<TreeviewOpen>>", self._on_project_tree_open)
+        self.project_tree.bind("<Double-1>", self._on_project_tree_activate)
+        self.project_tree.bind("<Return>", self._on_project_tree_activate_key)
+        self._refresh_project_tree()
+
+        self.editor_area = tk.Frame(self.workspace, bg=self.background)
+        self.workspace.add(self.editor_area, weight=4)
+        self._create_search_panel()
+        self.editor_stack = ttk.Panedwindow(self.editor_area, orient="vertical")
+        self.editor_stack.pack(fill="both", expand=True)
+        self.notebook = ttk.Notebook(self.editor_stack)
+        self.editor_stack.add(self.notebook, weight=4)
         self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
         self.notebook.bind("<Button-1>", self._on_tab_click, add="+")
+
+    def open_folder(self):
+        folder = filedialog.askdirectory(
+            title=self._t("open_folder"),
+            initialdir=self.project_folder,
+            mustexist=True,
+        )
+        if folder:
+            self.project_folder = os.path.abspath(folder)
+            self._refresh_project_tree()
+            self._save_settings()
+            self._set_status(
+                self._t("project_folder_status", path=self.project_folder)
+            )
+
+    def _refresh_project_tree(self):
+        if not hasattr(self, "project_tree") or not self.project_tree.winfo_exists():
+            return
+        self.project_tree.delete(*self.project_tree.get_children())
+        self.project_populated_items.clear()
+        root_name = os.path.basename(os.path.normpath(self.project_folder))
+        self.project_root_item = self.project_tree.insert(
+            "",
+            "end",
+            text=root_name or self.project_folder,
+            values=(self.project_folder, "directory"),
+            open=True,
+        )
+        self._populate_project_tree(self.project_root_item, self.project_folder)
+
+    def _populate_project_tree(self, item, path):
+        if item in self.project_populated_items:
+            return
+        children = self.project_tree.get_children(item)
+        if children:
+            self.project_tree.delete(*children)
+        try:
+            with os.scandir(path) as directory:
+                entries = []
+                for entry in directory:
+                    if entry.name in {".git", "__pycache__", ".venv", "node_modules"}:
+                        continue
+                    try:
+                        is_directory = entry.is_dir(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    entries.append((not is_directory, entry.name.casefold(), entry, is_directory))
+        except OSError:
+            self.project_tree.insert(
+                item,
+                "end",
+                text=self._t("project_folder_error", path=path),
+                values=("", "message"),
+            )
+            if hasattr(self, "status_label"):
+                self._set_status(self._t("project_folder_error", path=path))
+            return
+
+        self.project_populated_items.add(item)
+        for _is_file, _name, entry, is_directory in sorted(
+            entries,
+            key=lambda value: (value[0], value[1]),
+        ):
+            child = self.project_tree.insert(
+                item,
+                "end",
+                text=entry.name,
+                values=(entry.path, "directory" if is_directory else "file"),
+            )
+            if is_directory:
+                self.project_tree.insert(
+                    child,
+                    "end",
+                    text="",
+                    values=("", "placeholder"),
+                )
+
+    def _on_project_tree_open(self, _event=None):
+        item = self.project_tree.focus()
+        values = self.project_tree.item(item, "values")
+        if len(values) >= 2 and values[1] == "directory":
+            self._populate_project_tree(item, values[0])
+
+    def _on_project_tree_activate(self, event=None):
+        item = (
+            self.project_tree.identify_row(event.y)
+            if event is not None
+            else self.project_tree.focus()
+        )
+        if not item:
+            return "break"
+        values = self.project_tree.item(item, "values")
+        if len(values) < 2:
+            return "break"
+        path, kind = values
+        if kind == "directory":
+            if self.project_tree.item(item, "open"):
+                self.project_tree.item(item, open=False)
+            else:
+                self._populate_project_tree(item, path)
+                self.project_tree.item(item, open=True)
+        elif kind == "file":
+            self._load_file(path)
+        return "break"
+
+    def _on_project_tree_activate_key(self, _event=None):
+        return self._on_project_tree_activate()
+
+    def _toggle_project_explorer(self):
+        panes = self.workspace.panes()
+        if str(self.project_panel) in panes:
+            self.workspace.forget(self.project_panel)
+        else:
+            self.workspace.insert(0, self.project_panel, weight=1)
+
+    def _toggle_project_explorer_hotkey(self):
+        self._toggle_project_explorer()
+        return "break"
+
+    def _create_plugin_panel(self, plugin_name, title, manager):
+        title = str(title).strip()
+        if not title:
+            raise ValueError("Plugin panel titles cannot be empty.")
+        existing = self.plugin_panels.get(plugin_name)
+        if existing and existing.exists():
+            existing.set_title(title)
+            existing.show()
+            return existing
+        if existing:
+            self.plugin_panels.pop(plugin_name, None)
+
+        container = tk.Frame(
+            self.editor_stack,
+            bg=self.panel,
+            highlightthickness=1,
+            highlightbackground=self.border,
+        )
+        header = tk.Frame(container, bg=self.panel, padx=10, pady=5)
+        header.pack(fill="x")
+        title_label = tk.Label(
+            header,
+            text=title,
+            bg=self.panel,
+            fg=self.text_color,
+            font=("Segoe UI", 9, "bold"),
+        )
+        title_label.pack(side="left")
+        ttk.Button(
+            header,
+            text="×",
+            width=3,
+            style="Tool.TButton",
+            command=lambda name=plugin_name: self._close_plugin_panel(name),
+        ).pack(side="right")
+        content = tk.Frame(container, bg=self.card, padx=8, pady=6)
+        content.pack(fill="both", expand=True)
+        panel = PluginPanelAPI(
+            self,
+            manager,
+            plugin_name,
+            container,
+            content,
+            title_label,
+        )
+        self.plugin_panels[plugin_name] = panel
+        self.editor_stack.add(container, weight=1)
+        self.editor_stack.pane(container, weight=1)
+        return panel
+
+    def _show_plugin_panel(self, plugin_name):
+        panel = self.plugin_panels.get(plugin_name)
+        if not panel or not panel.exists():
+            raise RuntimeError(f"Plugin panel {plugin_name!r} is closed.")
+        if str(panel._container) not in self.editor_stack.panes():
+            self.editor_stack.add(panel._container, weight=1)
+        self.editor_stack.pane(panel._container, weight=1)
+
+    def _close_plugin_panel(self, plugin_name):
+        panel = self.plugin_panels.pop(plugin_name, None)
+        if not panel:
+            return
+        container = panel._container
+        if str(container) in self.editor_stack.panes():
+            self.editor_stack.forget(container)
+        if panel.exists():
+            container.destroy()
+
+    def _close_plugin_panels(self):
+        for plugin_name in tuple(self.plugin_panels):
+            self._close_plugin_panel(plugin_name)
+
+    def _create_search_panel(self):
+        self.search_panel = tk.Frame(
+            self.editor_area,
+            bg=self.panel,
+            padx=12,
+            pady=8,
+            highlightthickness=1,
+            highlightbackground=self.border,
+        )
+        find_row = tk.Frame(self.search_panel, bg=self.panel)
+        find_row.pack(fill="x")
+        self.find_label = tk.Label(
+            find_row,
+            text=self._t("find_label"),
+            bg=self.panel,
+            fg=self.text_color,
+            font=("Segoe UI", 9),
+        )
+        self.find_label.pack(side="left", padx=(0, 8))
+        self.search_query = tk.StringVar()
+        self.search_query_entry = tk.Entry(
+            find_row,
+            textvariable=self.search_query,
+            bg=self.card,
+            fg=self.text_color,
+            insertbackground=self.accent,
+            relief="flat",
+            bd=0,
+            highlightthickness=1,
+            highlightbackground=self.border,
+            highlightcolor=self.accent,
+            font=("Segoe UI", 10),
+        )
+        self.search_query_entry.pack(side="left", fill="x", expand=True, ipady=5)
+        self.previous_match_button = ttk.Button(
+            find_row,
+            text=self._t("previous_match"),
+            command=lambda: self._move_search_match(-1),
+            style="Tool.TButton",
+        )
+        self.previous_match_button.pack(side="left", padx=(8, 0))
+        self.next_match_button = ttk.Button(
+            find_row,
+            text=self._t("next_match"),
+            command=lambda: self._move_search_match(1),
+            style="Tool.TButton",
+        )
+        self.next_match_button.pack(side="left", padx=(5, 0))
+        self.search_count_label = tk.Label(
+            find_row,
+            text=self._t("search_none"),
+            bg=self.panel,
+            fg=self.muted,
+            font=("Segoe UI", 9),
+            width=12,
+        )
+        self.search_count_label.pack(side="left", padx=10)
+        self.match_case = tk.BooleanVar(value=False)
+        self.match_case_check = tk.Checkbutton(
+            find_row,
+            text=self._t("match_case"),
+            variable=self.match_case,
+            command=self._on_search_options_changed,
+            bg=self.panel,
+            fg=self.text_color,
+            activebackground=self.panel,
+            activeforeground=self.text_color,
+            selectcolor=self.card,
+            font=("Segoe UI", 9),
+            bd=0,
+            highlightthickness=0,
+        )
+        self.match_case_check.pack(side="left", padx=(0, 8))
+        self.close_search_button = ttk.Button(
+            find_row,
+            text="×",
+            command=self._hide_search_panel,
+            style="Tool.TButton",
+            width=3,
+        )
+        self.close_search_button.pack(side="right")
+
+        self.replace_row = tk.Frame(self.search_panel, bg=self.panel)
+        self.replace_label = tk.Label(
+            self.replace_row,
+            text=self._t("replace_label"),
+            bg=self.panel,
+            fg=self.text_color,
+            font=("Segoe UI", 9),
+        )
+        self.replace_label.pack(side="left", padx=(0, 8))
+        self.replace_value = tk.StringVar()
+        self.replace_entry = tk.Entry(
+            self.replace_row,
+            textvariable=self.replace_value,
+            bg=self.card,
+            fg=self.text_color,
+            insertbackground=self.accent,
+            relief="flat",
+            bd=0,
+            highlightthickness=1,
+            highlightbackground=self.border,
+            highlightcolor=self.accent,
+            font=("Segoe UI", 10),
+        )
+        self.replace_entry.pack(side="left", fill="x", expand=True, ipady=5)
+        self.replace_one_button = ttk.Button(
+            self.replace_row,
+            text=self._t("replace_one"),
+            command=self._replace_search_match,
+            style="Tool.TButton",
+        )
+        self.replace_one_button.pack(side="left", padx=(8, 0))
+        self.replace_all_button = ttk.Button(
+            self.replace_row,
+            text=self._t("replace_all"),
+            command=self._replace_all_search_matches,
+            style="Accent.TButton",
+        )
+        self.replace_all_button.pack(side="left", padx=(5, 0))
+
+        self.search_query.trace_add("write", self._on_search_query_changed)
+        self.search_query_entry.bind(
+            "<Return>",
+            lambda _event: self._move_search_match(1),
+        )
+        self.search_query_entry.bind(
+            "<Shift-Return>",
+            lambda _event: self._move_search_match(-1),
+        )
+        self.search_query_entry.bind(
+            "<Escape>",
+            lambda _event: self._hide_search_panel(),
+        )
+        self.replace_entry.bind(
+            "<Return>",
+            lambda _event: self._replace_search_match(),
+        )
+        self.replace_entry.bind(
+            "<Escape>",
+            lambda _event: self._hide_search_panel(),
+        )
+
+    def _configure_search_tags(self, editor):
+        editor.tag_configure(
+            "find_match",
+            background=self.editor_selection,
+            foreground=self.text_color,
+        )
+        editor.tag_configure(
+            "find_current",
+            background=self.accent,
+            foreground=self.accent_foreground,
+        )
+        editor.tag_raise("find_current")
+
+    def _show_find_hotkey(self, replace):
+        self._show_search_panel(replace=replace)
+        return "break"
+
+    def _show_project_folder_hotkey(self):
+        self.open_folder()
+        return "break"
+
+    def _show_search_panel(self, replace=False):
+        tab = self._current_tab()
+        if not tab:
+            return
+        if self.search_after_id:
+            self.root.after_cancel(self.search_after_id)
+            self.search_after_id = None
+        self.search_panel.pack(side="bottom", fill="x")
+        if replace:
+            self.replace_row.pack(fill="x", pady=(7, 0))
+        else:
+            self.replace_row.pack_forget()
+        if not self.search_query.get():
+            try:
+                selection = tab["editor"].get("sel.first", "sel.last")
+            except tk.TclError:
+                selection = ""
+            if selection and "\n" not in selection:
+                self.search_query.set(selection)
+        self.search_query_entry.focus_set()
+        self.search_query_entry.selection_range(0, "end")
+        self._refresh_search_highlights()
+        if tab["paged_document"]:
+            self._set_status(self._t("search_scope_block"))
+
+    def _hide_search_panel(self):
+        if self.search_after_id:
+            self.root.after_cancel(self.search_after_id)
+            self.search_after_id = None
+        self.search_panel.pack_forget()
+        self.search_match_index = None
+        self.search_match_tab = None
+        self.search_match_query = None
+        for tab in self.tabs.values():
+            tab["editor"].tag_remove("find_match", "1.0", "end")
+            tab["editor"].tag_remove("find_current", "1.0", "end")
+        tab = self._current_tab()
+        if tab:
+            tab["editor"].focus_set()
+
+    def _on_search_query_changed(self, *_args):
+        self.search_match_index = None
+        self.search_match_tab = None
+        self.search_match_query = None
+        self._queue_search_refresh()
+
+    def _on_search_options_changed(self):
+        self.search_match_index = None
+        self.search_match_tab = None
+        self.search_match_query = None
+        self._queue_search_refresh()
+
+    def _queue_search_refresh(self, *_args):
+        if not self.search_panel.winfo_manager():
+            return
+        if self.search_after_id:
+            self.root.after_cancel(self.search_after_id)
+        self.search_after_id = self.root.after(120, self._refresh_search_highlights)
+
+    def _find_matches(self, editor, query):
+        if not query:
+            return []
+        matches = []
+        start = "1.0"
+        count = tk.IntVar(master=self.root)
+        while editor.compare(start, "<", "end"):
+            found = editor.search(
+                query,
+                start,
+                stopindex="end",
+                nocase=not self.match_case.get(),
+                count=count,
+            )
+            if not found or count.get() <= 0:
+                break
+            end = editor.index(f"{found}+{count.get()}c")
+            matches.append((found, end))
+            start = end
+        return matches
+
+    def _apply_search_matches(self, tab, matches, current_index=None):
+        editor = tab["editor"]
+        editor.tag_remove("find_match", "1.0", "end")
+        editor.tag_remove("find_current", "1.0", "end")
+        for start, end in matches:
+            editor.tag_add("find_match", start, end)
+        if current_index is not None and 0 <= current_index < len(matches):
+            start, end = matches[current_index]
+            editor.tag_add("find_current", start, end)
+            editor.see(start)
+            editor.mark_set("insert", end)
+            editor.tag_remove("sel", "1.0", "end")
+            editor.tag_add("sel", start, end)
+            self.search_count_label.configure(
+                text=self._t(
+                    "search_count",
+                    current=current_index + 1,
+                    total=len(matches),
+                )
+            )
+        else:
+            self.search_count_label.configure(
+                text=(
+                    self._t("search_matches", count=len(matches))
+                    if matches
+                    else self._t("search_none")
+                )
+            )
+        editor.tag_raise("find_current")
+
+    def _refresh_search_highlights(self):
+        self.search_after_id = None
+        tab = self._current_tab()
+        if not tab or not self.search_panel.winfo_manager():
+            return
+        query = self.search_query.get()
+        matches = self._find_matches(tab["editor"], query)
+        current_index = None
+        if (
+            self.search_match_tab is tab
+            and self.search_match_query == query
+            and self.search_match_index is not None
+            and self.search_match_index < len(matches)
+        ):
+            current_index = self.search_match_index
+        self._apply_search_matches(tab, matches, current_index)
+
+    def _move_search_match(self, direction):
+        tab = self._current_tab()
+        query = self.search_query.get()
+        if not tab or not query:
+            return "break"
+        matches = self._find_matches(tab["editor"], query)
+        if not matches:
+            self.search_match_index = None
+            self.search_match_tab = tab
+            self.search_match_query = query
+            self._apply_search_matches(tab, [])
+            return "break"
+
+        editor = tab["editor"]
+        if (
+            self.search_match_tab is tab
+            and self.search_match_query == query
+            and self.search_match_index is not None
+            and self.search_match_index < len(matches)
+        ):
+            index = (self.search_match_index + direction) % len(matches)
+        elif direction > 0:
+            cursor = editor.index("insert")
+            index = next(
+                (
+                    i
+                    for i, (start, _end) in enumerate(matches)
+                    if editor.compare(start, ">=", cursor)
+                ),
+                0,
+            )
+        else:
+            cursor = editor.index("insert")
+            index = next(
+                (
+                    i
+                    for i in range(len(matches) - 1, -1, -1)
+                    if editor.compare(matches[i][1], "<=", cursor)
+                ),
+                len(matches) - 1,
+            )
+        self.search_match_index = index
+        self.search_match_tab = tab
+        self.search_match_query = query
+        self._apply_search_matches(tab, matches, index)
+        return "break"
+
+    def _replace_search_match(self):
+        tab = self._current_tab()
+        query = self.search_query.get()
+        if not tab or not query:
+            return "break"
+        if (
+            self.search_match_tab is not tab
+            or self.search_match_query != query
+            or self.search_match_index is None
+        ):
+            self._move_search_match(1)
+        matches = self._find_matches(tab["editor"], query)
+        if not matches:
+            self._apply_search_matches(tab, [])
+            return "break"
+        index = min(self.search_match_index or 0, len(matches) - 1)
+        start, end = matches[index]
+        editor = tab["editor"]
+        replacement = self.replace_value.get()
+        editor.edit_separator()
+        editor.delete(start, end)
+        editor.insert(start, replacement)
+        editor.edit_separator()
+        editor.mark_set("insert", editor.index(f"{start}+{len(replacement)}c"))
+        self.search_match_index = None
+        self.search_match_tab = None
+        self.search_match_query = None
+        self._move_search_match(1)
+        return "break"
+
+    def _replace_all_search_matches(self):
+        tab = self._current_tab()
+        query = self.search_query.get()
+        if not tab or not query:
+            return "break"
+        editor = tab["editor"]
+        matches = self._find_matches(editor, query)
+        if not matches:
+            self._apply_search_matches(tab, [])
+            return "break"
+        replacement = self.replace_value.get()
+        editor.edit_separator()
+        for start, end in reversed(matches):
+            editor.delete(start, end)
+            editor.insert(start, replacement)
+        editor.edit_separator()
+        self.search_match_index = None
+        self.search_match_tab = None
+        self.search_match_query = None
+        self._queue_search_refresh()
+        self._set_status(self._t("search_replaced", count=len(matches)))
+        return "break"
 
     def _on_tab_changed(self, _event=None):
         self._update_stats()
         self._update_page_controls()
+        if self.search_panel.winfo_manager():
+            self.search_match_index = None
+            self.search_match_tab = None
+            self.search_match_query = None
+            self._queue_search_refresh()
 
     def _create_statusbar(self):
         status = tk.Frame(self.root, bg=self.panel, padx=16, pady=7)
@@ -879,11 +1674,13 @@ class TextEditor:
         add_row("encoding", encoding_value, values=tuple(encoding_options))
 
         wrap = tk.BooleanVar(value=self.word_wrap)
+        auto_hide_scrollbars = tk.BooleanVar(value=self.auto_hide_scrollbars)
         line_numbers = tk.BooleanVar(value=self.line_numbers)
         autosave = tk.BooleanVar(value=self.autosave)
         short_labels = tk.BooleanVar(value=self.short_labels)
         for label_key, variable in (
             ("word_wrap", wrap),
+            ("auto_hide_scrollbars", auto_hide_scrollbars),
             ("line_numbers", line_numbers),
             ("autosave", autosave),
             ("short_labels", short_labels),
@@ -951,6 +1748,7 @@ class TextEditor:
             self.font_family = font_family.get()
             self.tab_width = new_tab_width
             self.word_wrap = wrap.get()
+            self.auto_hide_scrollbars = auto_hide_scrollbars.get()
             self.line_numbers = line_numbers.get()
             self.autosave = autosave.get()
             self.short_labels = short_labels.get()
@@ -961,10 +1759,7 @@ class TextEditor:
                     wrap="word" if self.word_wrap else "none",
                     tabs=self._tab_stops(),
                 )
-                if self.word_wrap:
-                    tab["horizontal"].grid_remove()
-                else:
-                    tab["horizontal"].grid()
+                self._schedule_scrollbar_update(tab)
                 if self.line_numbers:
                     tab["line_numbers"].grid()
                 else:
@@ -1078,6 +1873,15 @@ class TextEditor:
         else:
             self.settings_load_error = self._t("word_wrap_error")
 
+        auto_hide_scrollbars = settings.get(
+            "auto_hide_scrollbars",
+            self.auto_hide_scrollbars,
+        )
+        if isinstance(auto_hide_scrollbars, bool):
+            self.auto_hide_scrollbars = auto_hide_scrollbars
+        else:
+            self.settings_load_error = self._t("auto_hide_scrollbars_error")
+
         line_numbers = settings.get("line_numbers", self.line_numbers)
         if isinstance(line_numbers, bool):
             self.line_numbers = line_numbers
@@ -1114,6 +1918,22 @@ class TextEditor:
         else:
             self.settings_load_error = self._t("trusted_plugins_error")
 
+        project_folder = settings.get("project_folder", self.project_folder)
+        if isinstance(project_folder, str) and os.path.isdir(project_folder):
+            self.project_folder = os.path.abspath(project_folder)
+        else:
+            self.settings_load_error = self._t("project_folder_setting_error")
+
+        recent_files = settings.get("recent_files", self.recent_files)
+        if isinstance(recent_files, list) and all(
+            isinstance(path, str) and path for path in recent_files
+        ):
+            self.recent_files = [
+                os.path.abspath(path) for path in recent_files[:12]
+            ]
+        else:
+            self.settings_load_error = self._t("recent_files_error")
+
     def _save_settings(self):
         settings = {
             "theme": self.theme_name,
@@ -1128,6 +1948,9 @@ class TextEditor:
             "python": self.python_path,
             "short_labels": self.short_labels,
             "trusted_plugins": self.trusted_plugins,
+            "auto_hide_scrollbars": self.auto_hide_scrollbars,
+            "project_folder": self.project_folder,
+            "recent_files": self.recent_files[:12],
         }
         try:
             os.makedirs(os.path.dirname(self.settings_path), exist_ok=True)
@@ -1165,6 +1988,8 @@ class TextEditor:
         self.menu.configure(**menu_colors)
         for menu in (
             self.file_menu,
+            self.edit_menu,
+            self.recent_menu,
             self.settings_menu,
             self.view_menu,
             self.plugins_menu,
@@ -1193,6 +2018,8 @@ class TextEditor:
                     replacement = color_changes.get(str(widget.cget(option)))
                     if replacement:
                         widget.configure(**{option: replacement})
+        for tab in self.tabs.values():
+            self._configure_search_tags(tab["editor"])
 
     def _walk_widgets(self, parent):
         for widget in parent.winfo_children():
@@ -1210,19 +2037,27 @@ class TextEditor:
         self.new_button.configure(text=self._t("new_button"))
         self.open_button.configure(text=self._t("open_button"))
         self.save_button.configure(text=self._t("save"))
+        self.project_title_label.configure(text=self._t("project_title"))
+        self.project_refresh_button.configure(text=self._t("refresh_project"))
+        self.open_folder_button.configure(text=self._t("open_folder"))
         self.menu.entryconfigure(0, label=self._t("file_menu"))
-        self.menu.entryconfigure(1, label=self._t("settings_menu"))
-        self.menu.entryconfigure(2, label=self._t("view_menu"))
-        self.menu.entryconfigure(3, label=self._t("plugins_menu"))
+        self.menu.entryconfigure(1, label=self._t("edit_menu"))
+        self.menu.entryconfigure(2, label=self._t("settings_menu"))
+        self.menu.entryconfigure(3, label=self._t("view_menu"))
+        self.menu.entryconfigure(4, label=self._t("plugins_menu"))
         for index, key in (
             (0, "new_file"),
             (1, "open_file"),
-            (3, "save"),
-            (4, "save_as"),
-            (6, "close_tab"),
-            (7, "exit"),
+            (2, "open_folder"),
+            (3, "open_recent"),
+            (5, "save"),
+            (6, "save_as"),
+            (8, "close_tab"),
+            (9, "exit"),
         ):
             self.file_menu.entryconfigure(index, label=self._t(key))
+        self.edit_menu.entryconfigure(0, label=self._t("find"))
+        self.edit_menu.entryconfigure(1, label=self._t("find_replace"))
         self.settings_menu.entryconfigure(
             0,
             label=self._t("editor_settings"),
@@ -1234,10 +2069,21 @@ class TextEditor:
             (4, "toggle_line_numbers"),
             (5, "toggle_word_wrap"),
             (7, "plugin_manager_window"),
+            (9, "toggle_project_explorer"),
         ):
             self.view_menu.entryconfigure(index, label=self._t(key))
         self.plugins_menu.entryconfigure(0, label=self._t("load_plugins"))
         self.plugins_menu.entryconfigure(1, label=self._t("open_plugins_folder"))
+        self._refresh_recent_menu()
+        self.find_label.configure(text=self._t("find_label"))
+        self.previous_match_button.configure(text=self._t("previous_match"))
+        self.next_match_button.configure(text=self._t("next_match"))
+        self.match_case_check.configure(text=self._t("match_case"))
+        self.replace_label.configure(text=self._t("replace_label"))
+        self.replace_one_button.configure(text=self._t("replace_one"))
+        self.replace_all_button.configure(text=self._t("replace_all"))
+        if self.search_panel.winfo_manager():
+            self._refresh_search_highlights()
         for key, widget in getattr(self, "plugin_manager_widgets", {}).items():
             if widget.winfo_exists():
                 widget.configure(text=self._t(key))
@@ -1302,10 +2148,7 @@ class TextEditor:
             tab["editor"].configure(
                 wrap="word" if self.word_wrap else "none",
             )
-            if self.word_wrap:
-                tab["horizontal"].grid_remove()
-            else:
-                tab["horizontal"].grid()
+            self._schedule_scrollbar_update(tab)
         self._save_settings()
 
     def _show_plugin_manager(self):
@@ -1675,6 +2518,51 @@ class TextEditor:
     def _on_editor_scroll(self, tab, first, last):
         tab["vertical"].set(first, last)
         self._draw_line_numbers(tab)
+        self._schedule_scrollbar_update(tab)
+
+    def _on_editor_horizontal_scroll(self, tab, first, last):
+        tab["horizontal"].set(first, last)
+        self._schedule_scrollbar_update(tab)
+
+    def _schedule_scrollbar_update(self, tab):
+        if tab.get("scrollbar_update_id") is not None:
+            return
+        tab["scrollbar_update_id"] = self.root.after_idle(
+            lambda current=tab: self._update_scrollbar_visibility(current)
+        )
+
+    def _update_scrollbar_visibility(self, tab):
+        tab["scrollbar_update_id"] = None
+        if not tab["frame"].winfo_exists():
+            return
+
+        editor = tab["editor"]
+        first_x, last_x = editor.xview()
+        first_y, last_y = editor.yview()
+        tab["horizontal"].set(first_x, last_x)
+        tab["vertical"].set(first_y, last_y)
+
+        if self.auto_hide_scrollbars:
+            horizontal_needed = (
+                not self.word_wrap
+                and (first_x > 0.001 or last_x < 0.999)
+            )
+            vertical_needed = first_y > 0.001 or last_y < 0.999
+        else:
+            horizontal_needed = not self.word_wrap
+            vertical_needed = True
+
+        if horizontal_needed:
+            if tab["horizontal"].winfo_manager() != "grid":
+                tab["horizontal"].grid()
+        else:
+            tab["horizontal"].grid_remove()
+
+        if vertical_needed:
+            if tab["vertical"].winfo_manager() != "grid":
+                tab["vertical"].grid()
+        else:
+            tab["vertical"].grid_remove()
 
     def _draw_line_numbers(self, tab):
         gutter = tab["line_numbers"]
@@ -1860,6 +2748,7 @@ class TextEditor:
             spacing1=2,
             spacing3=2,
         )
+        self._configure_search_tags(editor)
         vertical = ttk.Scrollbar(
             frame,
             orient="vertical",
@@ -1890,6 +2779,7 @@ class TextEditor:
             "page_dirty": False,
             "vertical": vertical,
             "encoding": self.encoding,
+            "scrollbar_update_id": None,
         }
         tab["gutter_font"] = tkfont.Font(root=self.root, font=editor.cget("font"))
         self.tabs[str(frame)] = tab
@@ -1897,9 +2787,37 @@ class TextEditor:
         self.notebook.select(frame)
         vertical.configure(command=lambda *args, current=tab: self._scroll_page_window(current, *args))
         editor.configure(
+            xscrollcommand=lambda first, last, current=tab: self._on_editor_horizontal_scroll(
+                current, first, last
+            ),
             yscrollcommand=lambda first, last, current=tab: self._on_editor_scroll(
                 current, first, last
             )
+        )
+        editor.bind(
+            "<Configure>",
+            lambda _event, current=tab: self._schedule_scrollbar_update(current),
+            add="+",
+        )
+        editor.bind(
+            "<Control-f>",
+            lambda _event: self._show_find_hotkey(replace=False),
+            add="+",
+        )
+        editor.bind(
+            "<Control-h>",
+            lambda _event: self._show_find_hotkey(replace=True),
+            add="+",
+        )
+        editor.bind(
+            "<Control-Shift-o>",
+            lambda _event: self._show_project_folder_hotkey(),
+            add="+",
+        )
+        editor.bind(
+            "<Control-b>",
+            lambda _event: self._toggle_project_explorer_hotkey(),
+            add="+",
         )
         editor.bind("<<Modified>>", lambda _event, current=tab: self._on_modified(current))
         editor.bind("<KeyRelease>", self._update_stats)
@@ -1924,12 +2842,13 @@ class TextEditor:
         editor.focus_set()
         self._update_stats()
         self._update_page_controls()
+        self._schedule_scrollbar_update(tab)
         self._set_status(self._t("new_status"))
 
     def open_file(self):
         paths = filedialog.askopenfilenames(
             title=self._t("open_dialog_title"),
-            initialdir=self.folder,
+            initialdir=self.project_folder,
             filetypes=[
                 (
                     self._t("text_files"),
@@ -1961,6 +2880,7 @@ class TextEditor:
             )
             if existing:
                 self.notebook.select(existing["frame"])
+                self._record_recent_file(absolute_path)
                 self._set_status(self._t("open_status", path=absolute_path))
                 continue
 
@@ -1995,6 +2915,7 @@ class TextEditor:
         self._refresh_tab_title(tab)
         self._update_stats()
         self._update_page_controls()
+        self._record_recent_file(path)
         if result.document:
             self._set_status(self._t("open_paged_status", path=path))
         else:
@@ -2127,7 +3048,7 @@ class TextEditor:
             return False
         path = filedialog.asksaveasfilename(
             title=self._t("save_dialog_title"),
-            initialdir=os.path.dirname(tab["path"]) if tab["path"] else self.folder,
+            initialdir=os.path.dirname(tab["path"]) if tab["path"] else self.project_folder,
             initialfile=os.path.basename(tab["path"]) if tab["path"] else "",
             defaultextension=".txt",
             filetypes=[
@@ -2162,6 +3083,7 @@ class TextEditor:
                 self._update_stats()
                 self._set_status(self._t("saved_status", path=absolute_path))
                 self.encoding_label.configure(text=self._encoding_label(tab["encoding"]))
+                self._record_recent_file(absolute_path)
                 if on_success:
                     on_success()
 
@@ -2187,6 +3109,7 @@ class TextEditor:
         tab["dirty"] = False
         tab["editor"].edit_modified(False)
         self._refresh_tab_title(tab)
+        self._record_recent_file(tab["path"])
         self._set_status(self._t("saved_status", path=tab["path"]))
         if on_success:
             on_success()
@@ -2213,6 +3136,11 @@ class TextEditor:
             )
         self._refresh_tab_title(tab)
         self._update_stats()
+        if self.search_panel.winfo_manager() and self._current_tab() is tab:
+            self.search_match_index = None
+            self.search_match_tab = None
+            self.search_match_query = None
+            self._queue_search_refresh()
         if emit_change:
             self._emit_plugin_event("change", tab)
 
@@ -2264,6 +3192,8 @@ class TextEditor:
     def _finish_close_tab(self, tab):
         if tab.get("stats_after_id"):
             self.root.after_cancel(tab["stats_after_id"])
+        if tab.get("scrollbar_update_id"):
+            self.root.after_cancel(tab["scrollbar_update_id"])
         if tab["paged_document"]:
             tab["paged_document"].close()
         self.notebook.forget(tab["frame"])
@@ -2343,6 +3273,11 @@ class TextEditor:
         for tab in tabs:
             if tab["paged_document"]:
                 tab["paged_document"].close()
+            if tab.get("scrollbar_update_id"):
+                self.root.after_cancel(tab["scrollbar_update_id"])
+        if self.search_after_id:
+            self.root.after_cancel(self.search_after_id)
+            self.search_after_id = None
         self.root.destroy()
 
     def _update_stats(self, _event=None):
@@ -2368,7 +3303,11 @@ class TextEditor:
             line_count = int(editor.index("end-1c").split(".")[0])
             longest_line = max((len(line) for line in content.split("\n")), default=0)
         self.position_label.configure(
-            text=self._t("line_position", line=row, column=column + 1)
+            text=self._t(
+                "line_position_short" if self.short_labels else "line_position",
+                line=row,
+                column=column + 1,
+            )
         )
         self.lines_label.configure(text=str(line_count))
         self.columns_label.configure(text=str(longest_line))
