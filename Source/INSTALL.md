@@ -32,6 +32,8 @@ To pin a specific Python interpreter, set the `python` field in the root
 import Tkinter and then starts NotepadX with that interpreter. On Windows,
 leave the field empty or omit it to use the newest installed Python with
 Tkinter. On other systems, the current Python is used by default.
+Accepting an alternate interpreter in the launcher saves its path here; clear
+the field to return to automatic selection.
 
 On Windows, if Lua support is missing in the active Python, the launcher can
 use another installed Python that already has both Tkinter and Lupa. Otherwise,

@@ -5,6 +5,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import tempfile
 import webbrowser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -31,6 +32,9 @@ MESSAGES = {
             "ignoring the setting."
         ),
         "python_setting_relaunch": "Using Python configured in settings: {python}.",
+        "python_setting_save_failed": (
+            "Could not save the selected Python to {path}: {error}"
+        ),
         "python_default_relaunch": (
             "Using the newest installed Python with Tkinter: {python}."
         ),
@@ -97,6 +101,9 @@ MESSAGES = {
             "nastavení ignoruji."
         ),
         "python_setting_relaunch": "Používám Python nastavený v settings: {python}.",
+        "python_setting_save_failed": (
+            "Vybraného Pythonu se nepodařilo uložit do {path}: {error}"
+        ),
         "python_default_relaunch": (
             "Používám nejnovější nainstalovaný Python s Tkinterem: {python}."
         ),
@@ -211,6 +218,46 @@ def _read_python(settings_path):
     if not path.is_absolute():
         path = ROOT_DIR / path
     return path, None
+
+
+def _save_python_setting(settings_path, python_path):
+    try:
+        with settings_path.open("r", encoding="utf-8") as settings_file:
+            settings = json.load(settings_file)
+    except FileNotFoundError:
+        settings = {}
+    except (OSError, json.JSONDecodeError) as error:
+        return error
+
+    if not isinstance(settings, dict):
+        return ValueError("settings.json must contain a JSON object.")
+
+    settings["python"] = str(python_path)
+    temporary_path = None
+    try:
+        settings_path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=settings_path.parent,
+            prefix=f".{settings_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as settings_file:
+            temporary_path = Path(settings_file.name)
+            json.dump(settings, settings_file, ensure_ascii=False, indent=2)
+            settings_file.write("\n")
+        os.replace(temporary_path, settings_path)
+    except OSError as error:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink(missing_ok=True)
+            except OSError as cleanup_error:
+                return OSError(
+                    f"{error}; temporary settings cleanup failed: {cleanup_error}"
+                )
+        return error
+    return None
 
 
 def _message(locale, key, **values):
@@ -380,6 +427,20 @@ def _relaunch_with_python(python_path):
 
 
 def _switch_to_python(language, python_path):
+    settings_path = _settings_path()
+    save_error = _save_python_setting(settings_path, python_path)
+    if save_error:
+        print(
+            _message(
+                language,
+                "python_setting_save_failed",
+                path=settings_path,
+                error=save_error,
+            ),
+            file=sys.stderr,
+            flush=True,
+        )
+        return 1
     print(
         _message(
             language,
