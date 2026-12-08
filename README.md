@@ -9,6 +9,8 @@ It is a desktop application, not a web app.
 - Line numbers, live line and column statistics, and cursor position.
 - Project folder explorer and a menu of recently opened files.
 - Find and replace, word wrapping, and configurable scrollbars.
+- Native in-editor Markdown preview for `.md` and `.markdown` files (the
+  currently loaded block for paged large files).
 - Paged editing for large files and faster live text statistics with the
   optional Rust extension.
 - Optional launcher-terminal minimization after opening the editor.

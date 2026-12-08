@@ -107,6 +107,47 @@ class EditorPolishTests(unittest.TestCase):
             settings = json.load(settings_file)
         self.assertFalse(settings["minimize_terminal_after_start"])
 
+    def test_markdown_preview_is_embedded_and_updates_with_the_active_file(self):
+        markdown_tab = self.app._current_tab()
+        markdown_path = os.path.join(self.project_directory.name, "readme.markdown")
+        markdown_tab["editor"].insert(
+            "1.0",
+            "# Preview\n\nThis is **bold** and `code`.",
+        )
+        self.app.markdown_preview_var.set(True)
+        self.app._update_markdown_preview()
+        self.root.update()
+        self.assertIsNone(self.app.markdown_preview_frame)
+
+        self.assertTrue(self.app._write_file(markdown_tab, markdown_path))
+        self.root.update()
+
+        preview = self.app.markdown_preview_text
+        self.assertIn(str(self.app.markdown_preview_frame), self.app.editor_stack.panes())
+        self.assertIn("Preview", preview.get("1.0", "end-1c"))
+        self.assertIn("bold", preview.get("1.0", "end-1c"))
+        self.assertNotIn("# Preview", preview.get("1.0", "end-1c"))
+        self.assertTrue(preview.tag_ranges("h1"))
+        self.assertTrue(preview.tag_ranges("bold"))
+        self.assertTrue(preview.tag_ranges("inline_code"))
+
+        markdown_tab["editor"].insert("end", "\n\nLive update")
+        self.root.update()
+        self.root.after(250, self.root.quit)
+        self.root.mainloop()
+        self.assertIn("Live update", preview.get("1.0", "end-1c"))
+
+        self.app.new_file()
+        self.root.update()
+        self.assertNotIn(str(self.app.markdown_preview_frame), self.app.editor_stack.panes())
+        self.app.notebook.select(markdown_tab["frame"])
+        self.root.update()
+        self.assertIn(str(self.app.markdown_preview_frame), self.app.editor_stack.panes())
+
+        self.app.markdown_preview_var.set(False)
+        self.app._update_markdown_preview()
+        self.assertNotIn(str(self.app.markdown_preview_frame), self.app.editor_stack.panes())
+
     def test_scrollbars_follow_resize_and_preference(self):
         self.root.deiconify()
         self.root.minsize(100, 100)

@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
+from markdown_preview import render_markdown
 from paged_file import measure_text_stats, scan_file
 from plugin_manager import PluginManager, PluginPanelAPI
 
@@ -29,6 +30,8 @@ TRANSLATIONS = {
         "toggle_line_numbers": "Toggle line numbers",
         "toggle_word_wrap": "Toggle word wrap",
         "toggle_project_explorer": "Toggle project explorer",
+        "markdown_preview": "Markdown preview",
+        "markdown_preview_title": "MARKDOWN PREVIEW",
         "new_file": "New file",
         "open_file": "Open file…",
         "open_folder": "Open folder…",
@@ -193,6 +196,8 @@ TRANSLATIONS = {
         "toggle_line_numbers": "Přepnout čísla řádků",
         "toggle_word_wrap": "Přepnout zalamování",
         "toggle_project_explorer": "Přepnout průzkumník projektu",
+        "markdown_preview": "Náhled Markdownu",
+        "markdown_preview_title": "NÁHLED MARKDOWNU",
         "new_file": "Nový soubor",
         "open_file": "Otevřít soubor…",
         "open_folder": "Otevřít složku…",
@@ -372,6 +377,10 @@ class TextEditor:
         self.search_match_index = None
         self.search_match_tab = None
         self.search_match_query = None
+        self.markdown_preview_frame = None
+        self.markdown_preview_text = None
+        self.markdown_preview_title_label = None
+        self.markdown_preview_after_id = None
         self.plugin_manager_panel = None
         self.plugin_manager_window = None
         self.plugin_manager_tree = None
@@ -751,6 +760,13 @@ class TextEditor:
             accelerator="Ctrl+B",
             command=self._toggle_project_explorer,
         )
+        self.markdown_preview_var = tk.BooleanVar(master=self.root, value=False)
+        view_menu.add_separator()
+        view_menu.add_checkbutton(
+            label=self._t("markdown_preview"),
+            variable=self.markdown_preview_var,
+            command=self._update_markdown_preview,
+        )
         plugins_menu = tk.Menu(
             menu,
             tearoff=False,
@@ -782,6 +798,7 @@ class TextEditor:
         self.recent_menu = recent_menu
         self.settings_menu = settings_menu
         self.view_menu = view_menu
+        self.markdown_preview_menu_index = view_menu.index("end")
         self.plugins_menu = plugins_menu
         self.plugin_menu_dynamic_start = plugins_menu.index("end") + 1
         self._refresh_recent_menu()
@@ -1535,11 +1552,132 @@ class TextEditor:
     def _on_tab_changed(self, _event=None):
         self._update_stats()
         self._update_page_controls()
+        self._update_markdown_preview()
         if self.search_panel.winfo_manager():
             self.search_match_index = None
             self.search_match_tab = None
             self.search_match_query = None
             self._queue_search_refresh()
+
+    def _is_markdown_tab(self, tab):
+        if not tab or not tab["path"]:
+            return False
+        return os.path.splitext(tab["path"])[1].lower() in (".md", ".markdown")
+
+    def _ensure_markdown_preview(self):
+        if self.markdown_preview_frame and self.markdown_preview_frame.winfo_exists():
+            return
+
+        frame = tk.Frame(
+            self.editor_stack,
+            bg=self.panel,
+            highlightbackground=self.border,
+            highlightthickness=1,
+        )
+        header = tk.Frame(frame, bg=self.panel, padx=12, pady=6)
+        header.pack(fill="x")
+        self.markdown_preview_title_label = tk.Label(
+            header,
+            text=self._t("markdown_preview_title"),
+            bg=self.panel,
+            fg=self.muted,
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.markdown_preview_title_label.pack(side="left")
+        ttk.Button(
+            header,
+            text="×",
+            width=3,
+            style="Tool.TButton",
+            command=self._close_markdown_preview,
+        ).pack(side="right")
+
+        content = tk.Frame(frame, bg=self.editor_background)
+        content.pack(fill="both", expand=True)
+        preview = tk.Text(
+            content,
+            wrap="word",
+            state="disabled",
+            bg=self.editor_background,
+            fg=self.text_color,
+            relief="flat",
+            bd=0,
+            padx=18,
+            pady=12,
+            font=(self.font_family, self.font_size),
+        )
+        scrollbar = ttk.Scrollbar(
+            content,
+            orient="vertical",
+            command=preview.yview,
+            style="Vertical.TScrollbar",
+        )
+        preview.configure(yscrollcommand=scrollbar.set)
+        preview.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        self.markdown_preview_frame = frame
+        self.markdown_preview_text = preview
+
+    def _close_markdown_preview(self):
+        self.markdown_preview_var.set(False)
+        self._update_markdown_preview()
+
+    def _update_markdown_preview(self, tab=None):
+        active_tab = self._current_tab()
+        if tab is not None and active_tab is not tab:
+            return
+
+        if self.markdown_preview_after_id:
+            self.root.after_cancel(self.markdown_preview_after_id)
+            self.markdown_preview_after_id = None
+
+        if (
+            not self.markdown_preview_var.get()
+            or not self._is_markdown_tab(active_tab)
+        ):
+            if (
+                self.markdown_preview_frame
+                and str(self.markdown_preview_frame) in self.editor_stack.panes()
+            ):
+                self.editor_stack.forget(self.markdown_preview_frame)
+            return
+
+        self._ensure_markdown_preview()
+        if str(self.markdown_preview_frame) not in self.editor_stack.panes():
+            self.editor_stack.add(self.markdown_preview_frame, weight=1)
+        self._render_markdown_preview(active_tab)
+
+    def _queue_markdown_preview_refresh(self, tab):
+        if (
+            self._current_tab() is not tab
+            or not self.markdown_preview_var.get()
+            or not self._is_markdown_tab(tab)
+        ):
+            return
+        if self.markdown_preview_after_id:
+            self.root.after_cancel(self.markdown_preview_after_id)
+        self.markdown_preview_after_id = self.root.after(
+            180,
+            lambda current=tab: self._render_markdown_preview(current),
+        )
+
+    def _render_markdown_preview(self, tab):
+        self.markdown_preview_after_id = None
+        if (
+            self._current_tab() is not tab
+            or not self.markdown_preview_var.get()
+            or not self._is_markdown_tab(tab)
+            or not self.markdown_preview_text
+            or str(self.markdown_preview_frame) not in self.editor_stack.panes()
+        ):
+            return
+        render_markdown(
+            self.markdown_preview_text,
+            tab["editor"].get("1.0", "end-1c"),
+            self.font_family,
+            self.font_size,
+            self.themes[self.theme_name],
+        )
 
     def _create_statusbar(self):
         status = tk.Frame(self.root, bg=self.panel, padx=16, pady=7)
@@ -2092,6 +2230,14 @@ class TextEditor:
             (9, "toggle_project_explorer"),
         ):
             self.view_menu.entryconfigure(index, label=self._t(key))
+        self.view_menu.entryconfigure(
+            self.markdown_preview_menu_index,
+            label=self._t("markdown_preview"),
+        )
+        if self.markdown_preview_title_label and self.markdown_preview_title_label.winfo_exists():
+            self.markdown_preview_title_label.configure(
+                text=self._t("markdown_preview_title")
+            )
         self.plugins_menu.entryconfigure(0, label=self._t("load_plugins"))
         self.plugins_menu.entryconfigure(1, label=self._t("open_plugins_folder"))
         self._refresh_recent_menu()
@@ -2115,6 +2261,7 @@ class TextEditor:
             self._refresh_tab_title(tab)
         self.encoding_label.configure(text=self._encoding_label(self.encoding))
         self._update_page_controls()
+        self._update_markdown_preview()
         self._update_stats()
         tab = self._current_tab()
         if tab:
@@ -2875,7 +3022,7 @@ class TextEditor:
             filetypes=[
                 (
                     self._t("text_files"),
-                    "*.txt *.py *.md *.json *.html *.css *.js *.java *.kt *.rs *.sh *.xml *.csv",
+                    "*.txt *.py *.md *.markdown *.json *.html *.css *.js *.java *.kt *.rs *.sh *.xml *.csv",
                 ),
                 (self._t("all_files"), "*.*"),
             ],
@@ -2936,6 +3083,7 @@ class TextEditor:
         self._refresh_tab_title(tab)
         self._update_stats()
         self._update_page_controls()
+        self._update_markdown_preview(tab)
         self._record_recent_file(path)
         if result.document:
             self._set_status(self._t("open_paged_status", path=path))
@@ -2989,6 +3137,7 @@ class TextEditor:
             editor.see("insert")
             self._update_stats()
             self._update_page_controls()
+            self._update_markdown_preview(tab)
             self._set_status(
                 self._t(
                     "block_status",
@@ -3070,7 +3219,7 @@ class TextEditor:
             initialfile=os.path.basename(tab["path"]) if tab["path"] else "",
             defaultextension=".txt",
             filetypes=[
-                (self._t("text_file"), "*.txt"),
+                (self._t("text_file"), "*.txt *.md *.markdown"),
                 (self._t("all_files"), "*.*"),
             ],
         )
@@ -3102,6 +3251,7 @@ class TextEditor:
                 self._set_status(self._t("saved_status", path=absolute_path))
                 self.encoding_label.configure(text=self._encoding_label(tab["encoding"]))
                 self._record_recent_file(absolute_path)
+                self._update_markdown_preview(tab)
                 if on_success:
                     on_success()
 
@@ -3129,6 +3279,7 @@ class TextEditor:
         self._refresh_tab_title(tab)
         self._record_recent_file(tab["path"])
         self._set_status(self._t("saved_status", path=tab["path"]))
+        self._update_markdown_preview(tab)
         if on_success:
             on_success()
         return True
@@ -3155,6 +3306,7 @@ class TextEditor:
             )
         self._refresh_tab_title(tab)
         self._update_stats()
+        self._queue_markdown_preview_refresh(tab)
         if self.search_panel.winfo_manager() and self._current_tab() is tab:
             self.search_match_index = None
             self.search_match_tab = None
