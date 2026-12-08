@@ -50,6 +50,10 @@ MESSAGES = {
         "tkinter_required": "NotepadX cannot start without Tkinter.",
         "interpreter_relaunch": "Relaunching NotepadX with {python}.",
         "lupa_alternate_prompt": "Lupa is available in {python}. Relaunch NotepadX with that Python?",
+        "lupa_alternate_retry_prompt": (
+            "Lupa could not be installed here. Relaunch with {python}, "
+            "where Lua support is available?"
+        ),
         "lupa_install_prompt": "Try installing optional Lua support from a prebuilt wheel only? Source compilation will not be attempted.",
         "lupa_install_start": "Looking for a prebuilt Lupa wheel for {python}...",
         "lupa_install_failed": (
@@ -104,6 +108,10 @@ MESSAGES = {
         "tkinter_required": "NotepadX bez Tkinteru nelze spustit.",
         "interpreter_relaunch": "Znovu spouštím NotepadX pomocí Pythonu {python}.",
         "lupa_alternate_prompt": "Lupa je dostupná v Pythonu {python}. Spustit NotepadX s tímto Pythonem?",
+        "lupa_alternate_retry_prompt": (
+            "Lupu se nepodařilo nainstalovat. Spustit NotepadX pomocí Pythonu "
+            "{python}, kde je podpora Lua dostupná?"
+        ),
         "lupa_install_prompt": "Zkusit nainstalovat podporu Lua pouze z předpřipraveného balíčku? Kompilace ze zdrojů se nespustí.",
         "lupa_install_start": "Hledám předpřipravený balíček Lupa pro Python {python}...",
         "lupa_install_failed": (
@@ -594,7 +602,18 @@ def main():
             ):
                 return _switch_to_python(language, alternate_python)
             if _ask(language, "lupa_install_prompt"):
-                _install_lua_support(language)
+                lua_installed = _install_lua_support(language)
+                if not lua_installed:
+                    if alternate_python and _ask(
+                        language,
+                        "lupa_alternate_retry_prompt",
+                        python=alternate_python,
+                    ):
+                        return _switch_to_python(language, alternate_python)
+                    print(
+                        _message(language, "lupa_continue_without"),
+                        flush=True,
+                    )
             else:
                 print(_message(language, "lupa_continue_without"), flush=True)
 
