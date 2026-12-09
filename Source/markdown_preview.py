@@ -1,4 +1,5 @@
 import re
+import tkinter as tk
 
 
 _INLINE_PATTERN = re.compile(
@@ -15,6 +16,20 @@ _RULE_PATTERN = re.compile(r"^(?:\*\s*){3,}$|^(?:-\s*){3,}$|^(?:_\s*){3,}$")
 
 
 def render_markdown(widget, source, font_family, font_size, palette):
+    for header in getattr(widget, "_markdown_code_headers", ()):
+        if header.winfo_exists():
+            header.destroy()
+    widget._markdown_code_headers = []
+
+    if not getattr(widget, "_markdown_code_resize_bound", False):
+        def resize_code_headers(event):
+            for header in widget._markdown_code_headers:
+                if header.winfo_exists():
+                    header.configure(width=max(1, event.width - 42))
+
+        widget.bind("<Configure>", resize_code_headers, add="+")
+        widget._markdown_code_resize_bound = True
+
     widget.configure(state="normal")
     widget.delete("1.0", "end")
     widget.tag_configure(
@@ -65,8 +80,8 @@ def render_markdown(widget, source, font_family, font_size, palette):
         lmargin1=12,
         lmargin2=12,
         rmargin=12,
-        spacing1=3,
-        spacing3=3,
+        spacing1=6,
+        spacing3=6,
     )
     widget.tag_configure(
         "quote",
@@ -133,14 +148,48 @@ def render_markdown(widget, source, font_family, font_size, palette):
         begin_block("paragraph")
         insert_inline(" ".join(line.strip() for line in lines))
 
+    def insert_code_block(code):
+        begin_block("code")
+        header = tk.Frame(
+            widget,
+            bg=palette["panel"],
+            width=max(1, widget.winfo_width() - 42),
+            height=30,
+        )
+        header.pack_propagate(False)
+        copy_button = tk.Button(
+            header,
+            text="⧉",
+            command=lambda value=code: copy_code(value),
+            bg=palette["panel"],
+            fg=palette["muted"],
+            activebackground=palette["card"],
+            activeforeground=palette["text_color"],
+            relief="flat",
+            bd=0,
+            padx=8,
+            font=("Segoe UI Symbol", 10),
+            cursor="hand2",
+            takefocus=False,
+        )
+        copy_button.pack(side="right")
+        widget._markdown_code_headers.append(header)
+        widget.window_create("end", window=header, padx=0, pady=0)
+        widget.insert("end", "\n")
+        if code:
+            widget.insert("end", code, "code_block")
+
+    def copy_code(code):
+        widget.clipboard_clear()
+        widget.clipboard_append(code)
+
     paragraph = []
     code_lines = []
     in_code = False
     for line in source.splitlines():
         if in_code:
             if line.strip().startswith("```"):
-                begin_block("code")
-                widget.insert("end", "\n".join(code_lines), "code_block")
+                insert_code_block("\n".join(code_lines))
                 code_lines = []
                 in_code = False
             else:
@@ -194,6 +243,5 @@ def render_markdown(widget, source, font_family, font_size, palette):
 
     insert_paragraph(paragraph)
     if in_code:
-        begin_block("code")
-        widget.insert("end", "\n".join(code_lines), "code_block")
+        insert_code_block("\n".join(code_lines))
     widget.configure(state="disabled")

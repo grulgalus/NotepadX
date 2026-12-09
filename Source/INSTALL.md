@@ -21,15 +21,21 @@ From the NotepadX folder (the parent of `Source`), start the editor with
 dependency prompts and update information:
 
 ```text
-python lounch.py
+python launcher.py
 ```
 
-Press Enter after reviewing the startup information to open the editor. The
-launcher checks GitHub Releases and reports a newer version; it does not
-download or install application updates automatically.
+By default, press Enter to open the editor, or type `s` to open launcher
+settings. Enable **Open the full launcher window at startup** there to switch
+to the optional GUI on the next run. Launcher-specific options are saved in
+`launcher-settings.json`, separate from editor settings. In GUI mode the
+terminal minimizes immediately when the launcher window opens if that option
+is enabled; turn it off in launcher settings to keep the terminal visible.
+The launcher checks GitHub Releases but does not download or install updates
+automatically.
 
-To pin a specific Python interpreter, set the `python` field in the root
-`settings.json` to its executable path. The launcher validates that it can
+To pin a specific Python interpreter, set the `python` field in
+`launcher-settings.json` to its executable path, or select it in launcher
+settings. The launcher validates that it can
 import Tkinter and then starts NotepadX with that interpreter. On Windows,
 leave the field empty or omit it to use the newest installed Python with
 Tkinter. On other systems, the current Python is used by default.
@@ -51,6 +57,8 @@ Tcl/Tk component and cannot be installed with pip.
 - **File > Open Recent** lists up to 12 recently opened or saved files.
 - In **Settings**, choose whether the launcher terminal minimizes after the
   editor opens. This preference applies the next time NotepadX starts.
+- In **Settings**, enable **Restore open files on startup** to reopen the saved
+  files from the previous session. Turn it off to clear and disable restoration.
 - Press **Ctrl+F** to find text or **Ctrl+H** to find and replace. Use Enter
   and Shift+Enter to move between matches; replacement supports the current
   match or all matches.

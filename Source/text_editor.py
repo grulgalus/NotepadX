@@ -87,6 +87,7 @@ TRANSLATIONS = {
         "autosave_note": "Auto-save works for files that already have a name.",
         "short_labels": "Use short status labels (LN, COL., POS.)",
         "minimize_terminal_after_start": "Minimize the launcher terminal after startup",
+        "restore_open_files": "Restore open files on startup",
         "cancel": "Cancel",
         "apply": "Apply",
         "invalid_font_title": "Invalid font size",
@@ -109,6 +110,8 @@ TRANSLATIONS = {
         "encoding_error": "The saved encoding is not supported.",
         "short_labels_error": "The saved short-label setting is invalid.",
         "minimize_terminal_error": "The saved terminal-minimize setting is invalid.",
+        "restore_open_files_error": "The saved open-file restore setting is invalid.",
+        "open_files_error": "The saved open-file list is invalid.",
         "trusted_plugins_error": "The saved plugin trust list is invalid.",
         "settings_save_error": "Could not save settings",
         "python_path_error": "The saved Python executable path is invalid.",
@@ -253,6 +256,7 @@ TRANSLATIONS = {
         "autosave_note": "Automatické ukládání funguje u pojmenovaných souborů.",
         "short_labels": "Zkrátit popisky statistik (Ř., SL., POZ.)",
         "minimize_terminal_after_start": "Po spuštění editoru minimalizovat terminál",
+        "restore_open_files": "Po spuštění obnovit otevřené soubory",
         "cancel": "Zrušit",
         "apply": "Použít",
         "invalid_font_title": "Neplatná velikost písma",
@@ -275,6 +279,8 @@ TRANSLATIONS = {
         "encoding_error": "Uložené kódování není podporované.",
         "short_labels_error": "Uložené zkrácené popisky nejsou platné.",
         "minimize_terminal_error": "Uložená volba minimalizace terminálu není platná.",
+        "restore_open_files_error": "Uložená volba obnovy souborů není platná.",
+        "open_files_error": "Uložený seznam otevřených souborů není platný.",
         "trusted_plugins_error": "Uložený seznam důvěryhodných pluginů není platný.",
         "settings_save_error": "Nastavení se nepodařilo uložit",
         "python_path_error": "Uložená cesta k Pythonu není platná.",
@@ -388,6 +394,9 @@ class TextEditor:
         self.plugin_panels = {}
         self.tabs = {}
         self.pending_file_paths = []
+        self.open_files = []
+        self.restore_open_files = False
+        self.restoring_open_files = False
         self.loading = False
         self.font_size = 13
         self.font_family_options = self._available_font_families()
@@ -453,6 +462,7 @@ class TextEditor:
         self.settings_load_error = None
         self.settings_migration_source = None
         self._load_settings()
+        self.restoring_open_files = self.restore_open_files and bool(self.open_files)
         self.root.title(self._t("window_title"))
         self._set_palette(self.theme_name)
         self.root.configure(bg=self.background)
@@ -491,6 +501,7 @@ class TextEditor:
                 )
             else:
                 self.settings_migration_source = None
+        self._restore_open_files()
         self._schedule_autosave()
         if self.settings_load_error:
             self.root.after_idle(
@@ -1074,6 +1085,23 @@ class TextEditor:
 
     def _on_project_tree_activate_key(self, _event=None):
         return self._on_project_tree_activate()
+
+    def _open_file_initial_directory(self):
+        initial_directory = self.project_folder
+        if self.project_tree.winfo_exists():
+            selection = self.project_tree.selection()
+            if selection:
+                values = self.project_tree.item(selection[0], "values")
+                if len(values) >= 2:
+                    path, kind = values[:2]
+                    if kind == "directory":
+                        initial_directory = path
+                    elif kind == "file":
+                        initial_directory = os.path.dirname(path)
+
+        if os.path.isdir(initial_directory):
+            return os.path.abspath(initial_directory)
+        return os.path.abspath(self.project_folder)
 
     def _toggle_project_explorer(self):
         panes = self.workspace.panes()
@@ -1824,6 +1852,7 @@ class TextEditor:
         minimize_terminal = tk.BooleanVar(
             value=self.minimize_terminal_after_start
         )
+        restore_open_files = tk.BooleanVar(value=self.restore_open_files)
         for label_key, variable in (
             ("word_wrap", wrap),
             ("auto_hide_scrollbars", auto_hide_scrollbars),
@@ -1831,6 +1860,7 @@ class TextEditor:
             ("autosave", autosave),
             ("short_labels", short_labels),
             ("minimize_terminal_after_start", minimize_terminal),
+            ("restore_open_files", restore_open_files),
         ):
             tk.Checkbutton(
                 content,
@@ -1900,6 +1930,7 @@ class TextEditor:
             self.autosave = autosave.get()
             self.short_labels = short_labels.get()
             self.minimize_terminal_after_start = minimize_terminal.get()
+            self.restore_open_files = restore_open_files.get()
             self.encoding = encoding_options[encoding_value.get()]
             for tab in self.tabs.values():
                 tab["editor"].configure(
@@ -1942,6 +1973,32 @@ class TextEditor:
 
     def _settings_path(self):
         return os.path.join(self.folder, "settings.json")
+
+    def _sync_launcher_settings(self):
+        settings_path = os.environ.get(
+            "NOTEPADX_LAUNCHER_SETTINGS",
+            os.path.join(self.folder, "launcher-settings.json"),
+        )
+        if not os.path.isfile(settings_path):
+            return None
+
+        try:
+            with open(settings_path, "r", encoding="utf-8") as settings_file:
+                settings = json.load(settings_file)
+            if not isinstance(settings, dict):
+                return ValueError(
+                    "launcher-settings.json must contain a JSON object."
+                )
+            settings["language"] = self.language
+            settings["minimize_terminal_after_start"] = (
+                self.minimize_terminal_after_start
+            )
+            with open(settings_path, "w", encoding="utf-8") as settings_file:
+                json.dump(settings, settings_file, ensure_ascii=False, indent=2)
+                settings_file.write("\n")
+        except (OSError, json.JSONDecodeError) as error:
+            return error
+        return None
 
     def _legacy_settings_path(self):
         if os.name == "nt":
@@ -2063,6 +2120,31 @@ class TextEditor:
         else:
             self.settings_load_error = self._t("minimize_terminal_error")
 
+        restore_open_files = settings.get(
+            "restore_open_files",
+            self.restore_open_files,
+        )
+        if isinstance(restore_open_files, bool):
+            self.restore_open_files = restore_open_files
+        else:
+            self.settings_load_error = self._t("restore_open_files_error")
+
+        open_files = settings.get("open_files", self.open_files)
+        if isinstance(open_files, list) and all(
+            isinstance(path, str) and path for path in open_files
+        ):
+            unique_paths = []
+            seen_paths = set()
+            for path in open_files:
+                absolute_path = os.path.abspath(path)
+                path_key = os.path.normcase(absolute_path)
+                if path_key not in seen_paths:
+                    unique_paths.append(absolute_path)
+                    seen_paths.add(path_key)
+            self.open_files = unique_paths
+        else:
+            self.settings_load_error = self._t("open_files_error")
+
         trusted_plugins = settings.get("trusted_plugins", self.trusted_plugins)
         if isinstance(trusted_plugins, dict) and all(
             isinstance(name, str)
@@ -2092,6 +2174,25 @@ class TextEditor:
             self.settings_load_error = self._t("recent_files_error")
 
     def _save_settings(self):
+        open_files = []
+        if self.restore_open_files:
+            if self.restoring_open_files:
+                open_files = list(self.open_files)
+            else:
+                candidates = [
+                    tab["path"]
+                    for tab in self.tabs.values()
+                    if tab["path"]
+                ]
+                candidates.extend(self.pending_file_paths)
+                seen_paths = set()
+                for path in candidates:
+                    absolute_path = os.path.abspath(path)
+                    path_key = os.path.normcase(absolute_path)
+                    if path_key not in seen_paths:
+                        open_files.append(absolute_path)
+                        seen_paths.add(path_key)
+        self.open_files = open_files
         settings = {
             "theme": self.theme_name,
             "font_size": self.font_size,
@@ -2105,6 +2206,8 @@ class TextEditor:
             "python": self.python_path,
             "short_labels": self.short_labels,
             "minimize_terminal_after_start": self.minimize_terminal_after_start,
+            "restore_open_files": self.restore_open_files,
+            "open_files": open_files,
             "trusted_plugins": self.trusted_plugins,
             "auto_hide_scrollbars": self.auto_hide_scrollbars,
             "project_folder": self.project_folder,
@@ -2114,6 +2217,14 @@ class TextEditor:
             os.makedirs(os.path.dirname(self.settings_path), exist_ok=True)
             with open(self.settings_path, "w", encoding="utf-8") as settings_file:
                 json.dump(settings, settings_file, ensure_ascii=False, indent=2)
+            launcher_settings_error = self._sync_launcher_settings()
+            if launcher_settings_error:
+                messagebox.showerror(
+                    self._t("settings_save_error"),
+                    str(launcher_settings_error),
+                    parent=self.root,
+                )
+                return False
             return True
         except OSError as error:
             messagebox.showerror(
@@ -3018,7 +3129,7 @@ class TextEditor:
     def open_file(self):
         paths = filedialog.askopenfilenames(
             title=self._t("open_dialog_title"),
-            initialdir=self.project_folder,
+            initialdir=self._open_file_initial_directory(),
             filetypes=[
                 (
                     self._t("text_files"),
@@ -3032,6 +3143,13 @@ class TextEditor:
 
     def _load_file(self, path):
         self.pending_file_paths.append(path)
+        self._start_next_file_load()
+
+    def _restore_open_files(self):
+        if not self.restore_open_files or not self.open_files:
+            return
+        self.restoring_open_files = True
+        self.pending_file_paths.extend(self.open_files)
         self._start_next_file_load()
 
     def _start_next_file_load(self):
@@ -3064,10 +3182,21 @@ class TextEditor:
                 on_error=self._start_next_file_load,
             )
             return
+        if self.restoring_open_files:
+            self.restoring_open_files = False
+            self._save_settings()
 
     def _finish_open_file(self, path, result):
-        self.new_file()
         tab = self._current_tab()
+        if not (
+            self.restoring_open_files
+            and tab
+            and not tab["path"]
+            and not tab["dirty"]
+            and not tab["editor"].get("1.0", "end-1c")
+        ):
+            self.new_file()
+            tab = self._current_tab()
         tab["editor"].insert("1.0", result.content)
         tab["editor"].edit_reset()
         tab["editor"].edit_modified(False)
@@ -3371,6 +3500,7 @@ class TextEditor:
         else:
             self._update_stats()
             self._update_page_controls()
+        self._save_settings()
 
     def _on_tab_click(self, event):
         if self.notebook.identify(event.x, event.y) not in ("label", "padding"):

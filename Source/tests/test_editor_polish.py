@@ -25,6 +25,16 @@ class EditorPolishTests(unittest.TestCase):
             self.settings_directory.name,
             "settings.json",
         )
+        self.launcher_settings_path = os.path.join(
+            self.settings_directory.name,
+            "launcher-settings.json",
+        )
+        self.launcher_settings_environment = patch.dict(
+            os.environ,
+            {"NOTEPADX_LAUNCHER_SETTINGS": self.launcher_settings_path},
+        )
+        self.launcher_settings_environment.start()
+        self.addCleanup(self.launcher_settings_environment.stop)
         with open(self.settings_path, "w", encoding="utf-8") as settings_file:
             json.dump({}, settings_file)
 
@@ -101,18 +111,129 @@ class EditorPolishTests(unittest.TestCase):
         )
 
     def test_terminal_minimize_preference_is_saved(self):
+        self.app.language = "cs"
         self.app.minimize_terminal_after_start = False
         self.assertTrue(self.app._save_settings())
         with open(self.settings_path, "r", encoding="utf-8") as settings_file:
             settings = json.load(settings_file)
         self.assertFalse(settings["minimize_terminal_after_start"])
 
+    def test_terminal_minimize_preference_updates_launcher_settings(self):
+        with open(
+            self.launcher_settings_path,
+            "w",
+            encoding="utf-8",
+        ) as settings_file:
+            json.dump(
+                {"launcher_gui_enabled": True, "python": "python.exe"},
+                settings_file,
+            )
+
+        self.app.language = "cs"
+        self.app.minimize_terminal_after_start = False
+        self.assertTrue(self.app._save_settings())
+
+        with open(
+            self.launcher_settings_path,
+            "r",
+            encoding="utf-8",
+        ) as settings_file:
+            settings = json.load(settings_file)
+        self.assertFalse(settings["minimize_terminal_after_start"])
+        self.assertEqual(settings["language"], "cs")
+        self.assertTrue(settings["launcher_gui_enabled"])
+        self.assertEqual(settings["python"], "python.exe")
+
+    def test_open_files_can_be_restored_and_disabled(self):
+        paths = []
+        for name, content in (("first.txt", "first file"), ("second.md", "# second")):
+            path = os.path.join(self.project_directory.name, name)
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(content)
+            paths.append(path)
+
+        self.app.restore_open_files = True
+        self.app.open_files = paths.copy()
+        self.app.restoring_open_files = True
+        self.assertTrue(self.app._save_settings())
+        with open(self.settings_path, "r", encoding="utf-8") as settings_file:
+            settings = json.load(settings_file)
+        self.assertTrue(settings["restore_open_files"])
+        self.assertEqual(settings["open_files"], paths)
+
+        self.app.open_files = []
+        self.app.restore_open_files = False
+        self.app.restoring_open_files = False
+        self.app._load_settings()
+        self.assertEqual(self.app.open_files, paths)
+
+        def finish_task(_title, _message, task, on_success, on_error=None):
+            try:
+                result = task(lambda *_progress: None)
+            except Exception:
+                if on_error:
+                    on_error()
+                else:
+                    raise
+            else:
+                on_success(result)
+
+        with patch.object(self.app, "_run_background_task", side_effect=finish_task):
+            self.app._restore_open_files()
+        self.root.update_idletasks()
+
+        restored_tabs = [
+            tab for tab in self.app.tabs.values() if tab["path"] in paths
+        ]
+        self.assertEqual(
+            [tab["path"] for tab in restored_tabs],
+            paths,
+        )
+        self.assertEqual(
+            [tab["editor"].get("1.0", "end-1c") for tab in restored_tabs],
+            ["first file", "# second"],
+        )
+        self.assertEqual(len(self.app.tabs), 2)
+        self.assertFalse(self.app.restoring_open_files)
+        self.assertTrue(self.app._save_settings())
+        self.app.restore_open_files = False
+        self.assertTrue(self.app._save_settings())
+        with open(self.settings_path, "r", encoding="utf-8") as settings_file:
+            settings = json.load(settings_file)
+        self.assertFalse(settings["restore_open_files"])
+        self.assertEqual(settings["open_files"], [])
+
+    def test_open_file_dialog_starts_in_selected_project_folder(self):
+        selected_folder = os.path.join(self.project_directory.name, "nested")
+        os.makedirs(selected_folder)
+        self.app.project_folder = self.project_directory.name
+        self.app._refresh_project_tree()
+        folder_item = next(
+            item
+            for item in self.app.project_tree.get_children(
+                self.app.project_root_item
+            )
+            if self.app.project_tree.item(item, "values")[0] == selected_folder
+        )
+        self.app.project_tree.selection_set(folder_item)
+
+        with patch(
+            "text_editor.filedialog.askopenfilenames",
+            return_value=(),
+        ) as open_dialog:
+            self.app.open_file()
+
+        self.assertEqual(
+            open_dialog.call_args.kwargs["initialdir"],
+            selected_folder,
+        )
+
     def test_markdown_preview_is_embedded_and_updates_with_the_active_file(self):
         markdown_tab = self.app._current_tab()
         markdown_path = os.path.join(self.project_directory.name, "readme.markdown")
         markdown_tab["editor"].insert(
             "1.0",
-            "# Preview\n\nThis is **bold** and `code`.",
+            "# Preview\n\nThis is **bold** and `code`.\n\n```py\nprint('hello')\n```",
         )
         self.app.markdown_preview_var.set(True)
         self.app._update_markdown_preview()
@@ -130,6 +251,12 @@ class EditorPolishTests(unittest.TestCase):
         self.assertTrue(preview.tag_ranges("h1"))
         self.assertTrue(preview.tag_ranges("bold"))
         self.assertTrue(preview.tag_ranges("inline_code"))
+        code_header = preview._markdown_code_headers[0]
+        copy_button = code_header.winfo_children()[0]
+        self.assertEqual(copy_button.cget("text"), "⧉")
+        copy_button.invoke()
+        self.assertEqual(preview.clipboard_get(), "print('hello')")
+        self.assertTrue(preview.tag_ranges("code_block"))
 
         markdown_tab["editor"].insert("end", "\n\nLive update")
         self.root.update()

@@ -11,6 +11,7 @@ It is a desktop application, not a web app.
 - Find and replace, word wrapping, and configurable scrollbars.
 - Native in-editor Markdown preview for `.md` and `.markdown` files (the
   currently loaded block for paged large files).
+- Optional restoration of all open files on startup.
 - Paged editing for large files and faster live text statistics with the
   optional Rust extension.
 - Optional launcher-terminal minimization after opening the editor.
@@ -41,13 +42,16 @@ run without Lua support or the Rust extension.
 From the repository root:
 
 ```text
-python lounch.py
+python launcher.py
 ```
 
-Review the startup information and press Enter to open the editor. The launcher
-checks for a newer GitHub release but does not download updates automatically.
-The terminal can be configured to minimize after startup from the editor's
-Settings; the choice takes effect on the next launch.
+By default, the launcher uses its console prompt: press Enter to open the
+editor, or type `s` for settings. Enable **Open the full launcher window at
+startup** there to use the optional GUI on the next launch. Launcher options
+are saved separately in the ignored `launcher-settings.json` file. In GUI mode,
+the terminal minimizes as soon as the window opens; this can be disabled in
+launcher settings or the editor's Settings. The launcher checks GitHub for
+updates but does not download them automatically.
 
 ## Plugins
 
