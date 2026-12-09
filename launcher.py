@@ -13,7 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "2.0.0"
 APP_USER_MODEL_ID = "grulgalus.NotepadX"
 SW_MINIMIZE = 6
 SW_RESTORE = 9
